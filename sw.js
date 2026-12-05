@@ -1,10 +1,13 @@
 // 英単語クイズのオフライン用 service worker
 // ・アプリ本体（index.html など）：まずネットから最新を取り（4秒まで）、だめなら端末に保存した版
-//   → HTML を直して push すれば、次に開いたときに反映される（このファイルを変えなくてよい）
+//   → HTML を直して push すれば、次に開いたときに反映される（電波があれば。版番号は下の決まりで上げる）
 // ・Firebase のプログラム（gstatic、URLに版番号入り）：端末に保存したものを使う
 // ・Firestore との通信（単語・記録の同期）：触らない
-// このファイル自体を直したときは VERSION を変える（古い保存分が消えて入れ替わる）
-const VERSION = "2026-11-07";
+// 版番号の決まり（README.md の「更新のしかた」も参照）
+// ・更新を出すたびに VERSION を「日付-連番」で上げる（例 2026-12-05-1 → 同じ日の2回目は 2026-12-05-2）
+// ・VERSION が変わると、ブラウザが新しい sw.js を入れ、古い保存分（vocab-quiz-旧版）を消して入れ替わる
+// ・sw.js・アイコン・manifest.json を直したときは必ず上げる（HTML だけでも上げてよい）
+const VERSION = "2026-12-05-1";
 const CACHE = "vocab-quiz-" + VERSION;
 const SDK = [
   "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js",
