@@ -535,6 +535,8 @@
   .explain-exja { font-size: 14px; color: #b4b9c2; margin-top: 4px; line-height: 1.6; }
   .explain-picked { font-size: 14px; color: #b4b9c2; margin-top: 10px; padding-top: 10px; border-top: 1px solid #33363d; }
   .explain-picked b { color: #ffffff; }
+  .next-btn { display: block; width: 100%; margin-top: 12px; }
+  .next-btn.sticky-action { --color-sticky: var(--color-bg, #0b0b0c); }
   #app[data-motion="answer"] .explain-card { animation: unfold .24s var(--ease-out) both; }
 
   /* 設定：1日の目標 */
@@ -910,6 +912,20 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   var DAILY_KEY = "quizDailyStats";
   var GOAL_KEY = "quizDailyGoal";
   var DEFAULT_GOAL = 20;
+  // 選択式・穴埋めで答えたあと、次の問題へ進むタイミング（端末ごと・Firestoreには送らない）
+  var PACE_KEY = "quizAdvancePace";
+  var PACES = {
+    fast:   { label: "速い（正解0.9秒・不正解1.5秒）", ms: [900, 1500] },
+    normal: { label: "ふつう（正解2秒・不正解3秒）", ms: [2000, 3000] },
+    slow:   { label: "ゆっくり（正解3.5秒・不正解5秒）", ms: [3500, 5000] },
+    manual: { label: "自分で進む（「次の問題へ」を押す）", ms: null }
+  };
+  var DEFAULT_PACE = "fast";
+  function advancePace() {
+    var v = null;
+    try { v = localStorage.getItem(PACE_KEY); } catch (e) {}
+    return PACES[v] ? v : DEFAULT_PACE;
+  }
   var memoryDaily = null;
   function loadDaily() {
     if (memoryDaily) return memoryDaily;
@@ -1233,11 +1249,13 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     }
   }
 
-  // 選択式・穴埋めは、答えたら自動で次へ（正解0.9秒、不正解1.5秒）
+  // 選択式・穴埋めは、答えたら自動で次へ（時間は取り込み画面の⑤で選ぶ。「自分で進む」なら自動では進まない）
   var advTimer = null, advTag = "";
   function scheduleAutoAdvance() {
     var q = state.quiz;
     if (!q || q.finished || !q.answered || (q.mode !== "choice" && q.mode !== "fill")) return;
+    var ms = PACES[advancePace()].ms;
+    if (!ms) return;
     var tag = q.mode + ":" + q.kind + ":" + q.questionNumber;
     if (advTimer && advTag === tag) return;
     clearTimeout(advTimer);
@@ -1249,7 +1267,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       advanceQuestionFor(q);
       saveSessions();
       if (state.view === "quiz") { cue(afterQuizStep()); render(); window.scrollTo(0, 0); }
-    }, q.isCorrect ? 900 : 1500);
+    }, q.isCorrect ? ms[0] : ms[1]);
   }
 
   function submitArrange() {
@@ -1440,6 +1458,12 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   }
 
   // 答えたあとの解説カード：英語・意味・例文（外れを選んだときは、その語の意味も）
+  // 速い以外は「次の問題へ」も出す（待たずに進める・自分で進む）
+  function nextButtonHtml() {
+    if (advancePace() === "fast") return "";
+    return '<button class="btn btn-primary next-btn sticky-action" data-action="next-question">次の問題へ</button>';
+  }
+
   function explainCardHtml(q, w) {
     var picked = null;
     if (!q.isCorrect) q.choices.forEach(function (c) { if (c.english === q.selectedChoice) picked = c; });
@@ -1512,7 +1536,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         '<div class="japanese-text">' + escapeHtml(w.japanese) + '</div>' +
         choiceGridHtml(q, w) +
         '</div>' +
-        (q.answered ? explainCardHtml(q, w) : '');
+        (q.answered ? explainCardHtml(q, w) + nextButtonHtml() : '');
     } else if (q.mode === "fill") {
       questionHtml =
         '<div class="card question-card fill-q' + comboCls + '">' + combo +
@@ -1520,7 +1544,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         '<div class="fill-ja">' + escapeHtml(w.exampleJa) + '</div>' +
         choiceGridHtml(q, w) +
         '</div>' +
-        (q.answered ? explainCardHtml(q, w) : '');
+        (q.answered ? explainCardHtml(q, w) + nextButtonHtml() : '');
     } else if (q.mode === "flashcard") {
       if (!q.revealed) {
         questionHtml =
@@ -1910,6 +1934,15 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
           return '<option value="' + n + '"' + (n === g ? ' selected' : '') + '>' + n + '問' + (n === DEFAULT_GOAL ? '（初期値）' : '') + '</option>';
         }).join("");
       })() +
+      '</select>' +
+      '</section>' +
+      '<section class="card">' +
+      '<h2>⑤ 次の問題へ進むタイミング</h2>' +
+      '<p class="hint">選択式・穴埋めで答えたあと、解説を見てから次へ進むまでの時間です。「速い」以外は「次の問題へ」ボタンも出るので、待たずに進めます。</p>' +
+      '<select id="pace-select" class="goal-select" aria-label="次の問題へ進むタイミング">' +
+      Object.keys(PACES).map(function (k) {
+        return '<option value="' + k + '"' + (k === advancePace() ? ' selected' : '') + '>' + PACES[k].label + (k === DEFAULT_PACE ? '（初期値）' : '') + '</option>';
+      }).join("") +
       '</select>' +
       '</section>' +
       '</div>';
@@ -2407,7 +2440,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       case "list-more": state.list.limit += 50; document.getElementById("app").dataset.motion = ""; updateListResults(); return;
       case "resume-parked": resumeParked(); cue("next"); render(); window.scrollTo(0, 0); return;
       case "submit-choice": submitChoice(target.dataset.value); cue("answer"); render(); return;
-      case "next-question": advanceQuestion(); saveSessions(); cue(afterQuizStep()); render(); window.scrollTo(0, 0); return;
+      case "next-question": clearTimeout(advTimer); advTimer = null; fillSwap = null; advanceQuestion(); saveSessions(); cue(afterQuizStep()); render(); window.scrollTo(0, 0); return;
       case "flashcard-again": flashcardResult(false); cue(afterQuizStep()); render(); window.scrollTo(0, 0); return;
       case "reveal-flashcard": state.quiz.revealed = true; saveSessions(); cue("answer"); render(); return;
       case "flashcard-remembered": flashcardResult(true); cue(afterQuizStep()); render(); window.scrollTo(0, 0); return;
@@ -2428,6 +2461,9 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   document.addEventListener("change", function (e) {
     if (e.target && e.target.id === "restore-file-input") {
       handleRestoreFile(e);
+    }
+    if (e.target && e.target.id === "pace-select") {
+      try { localStorage.setItem(PACE_KEY, PACES[e.target.value] ? e.target.value : DEFAULT_PACE); } catch (err) {}
     }
     if (e.target && e.target.id === "goal-select") {
       try { localStorage.setItem(GOAL_KEY, String(parseInt(e.target.value, 10) || DEFAULT_GOAL)); } catch (err) {}
