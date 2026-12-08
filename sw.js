@@ -7,7 +7,7 @@
 // ・更新を出すたびに VERSION を「日付-連番」で上げる（例 2026-12-05-1 → 同じ日の2回目は 2026-12-05-2）
 // ・VERSION が変わると、ブラウザが新しい sw.js を入れ、古い保存分（vocab-quiz-旧版）を消して入れ替わる
 // ・sw.js・アイコン・manifest.json を直したときは必ず上げる（HTML だけでも上げてよい）
-const VERSION = "2026-12-05-1";
+const VERSION = "2026-12-08-1";
 const CACHE = "vocab-quiz-" + VERSION;
 const SDK = [
   "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js",
