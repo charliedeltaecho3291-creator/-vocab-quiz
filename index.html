@@ -602,7 +602,7 @@
 <div id="app"></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
-import { getFirestore, doc, onSnapshot, setDoc, runTransaction } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
+import { getFirestore, doc, onSnapshot, setDoc, runTransaction, increment, deleteField } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
 
 var firebaseConfig = {
   apiKey: "AIzaSyA_cK2EZobBh8iRMYCL0WbtTPFWwr9iUrU",
@@ -935,8 +935,16 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var t = dayKey(new Date()), d = daily[t] || (daily[t] = { a: 0, c: 0 });
     d.a++; if (correct) d.c++;
     var cutoff = dayKey(new Date(Date.now() - 120 * 86400000));
-    Object.keys(daily).forEach(function (k) { if (k < cutoff) delete daily[k]; });
-    pushStatsUpdate(state.stats, null, function (e) {
+    // 共有の記録へは「この単語に＋1、今日に＋1」だけを送る（2026-12-10〜）。
+    // 以前は端末の控えを丸ごと書いていたので、古い控えの端末が答えると、ほかの端末の新しい記録を消すことがあった
+    var wordDelta = {}; wordDelta[correct ? "correct" : "incorrect"] = increment(1);
+    var dayDelta = { a: increment(1) }; if (correct) dayDelta.c = increment(1);
+    var delta = { perWord: {}, daily: {} };
+    delta.perWord[key] = wordDelta;
+    delta.daily[t] = dayDelta;
+    Object.keys(daily).forEach(function (k) { if (k < cutoff) { delete daily[k]; delta.daily[k] = deleteField(); } });
+    cacheStatsLocally(state.stats);
+    setDoc(statsDocRef, delta, { merge: true }).catch(function (e) {
       console.error("Failed to sync stats:", e);
     });
   }
