@@ -476,9 +476,20 @@
   }
   /* ==== 2026-11-20 クイズ画面の改修 ==== */
   /* モード切り替え：15px。狭い画面では2×2 */
-  .quiz-modes { display: grid; grid-template-columns: repeat(4, auto); gap: 2px; }
-  .quiz-modes .mode-btn { font-size: 15px; padding: 10px 8px; min-height: 44px; }
-  @media (max-width: 559px) { .quiz-modes { grid-template-columns: 1fr 1fr; } }
+  .quiz-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+  .quiz-modes .mode-btn { font-size: 14px; padding: 10px 2px; min-height: 44px; }
+  @media (min-width: 560px) { .quiz-modes .mode-btn { font-size: 15px; } }
+  /* 今日の進み具合：ふだんは細い1行（2026-12-10）。押すとリングとカレンダーが開く。解説カードを1画面に収めるため */
+  .daily-strip { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 12px; border-radius: 14px; border: 1px solid var(--color-border); background: var(--color-card); color: #ffffff; font: inherit; text-align: left; cursor: pointer; }
+  .daily-strip .rings { width: 30px; height: 30px; }
+  .daily-strip .rings circle { stroke-width: 12; }
+  .daily-strip .dstats { flex: 1; min-width: 0; flex-wrap: nowrap; gap: 14px; }
+  .daily-strip .dstat { display: flex; align-items: baseline; gap: 5px; }
+  .daily-strip .dstat-label i { align-self: center; }
+  .daily-strip .dstat-value { font-size: 15px; }
+  .daily-card { position: relative; cursor: pointer; }
+  .daily-card > .chev { position: absolute; right: 12px; top: 12px; transform: rotate(180deg); }
+  .view.quiz-view { gap: 12px; }
 
   /* 今日の進み具合：左にリング、右に数値とカレンダー */
   .daily-card { display: flex; align-items: center; gap: 14px; border-radius: 20px; padding: 14px 16px; }
@@ -1397,6 +1408,10 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       '</div>';
   }
 
+  // 今日の進み具合を開いているか（端末ごと。初期はたたむ）
+  var DAILY_OPEN_KEY = "quizDailyOpen";
+  function dailyOpen() { try { return localStorage.getItem(DAILY_OPEN_KEY) === "1"; } catch (e) { return false; } }
+  var MODE_SHORT = { fill: "穴埋め", choice: "選択式", flashcard: "カード", arrange: "並べ替え" };   // 1段に収める短い名前
   var RINGS = [
     { r: 44.5, color: "#3ddc7e" },   // 外側：今日の問題数 / 目標
     { r: 31.5, color: "#6fa8ff" },   // 中央：今日の正答率
@@ -1437,12 +1452,20 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       cells += '<i class="' + (lv + (k === tk ? " today" : "")).trim() + '"></i>';
     }
     pendingDaily = vals;
-    return '<section class="card daily-card" aria-label="今日の進み具合：問題 ' + t.count + '/' + goal + '、正答率 ' + vals.acc + '、連続 ' + streak + '日">' +
+    var chev = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    var label = '今日の進み具合：問題 ' + t.count + '/' + goal + '、正答率 ' + vals.acc + '、連続 ' + streak + '日';
+    if (!dailyOpen()) {
+      return '<button class="daily-strip" data-action="toggle-daily" aria-expanded="false" aria-label="' + label + '。押すと開く">' +
+        '<svg class="rings" viewBox="0 0 100 100" aria-hidden="true">' + rings + '</svg>' +
+        '<div class="dstats" aria-hidden="true">' + stat("count", "#3ddc7e", "問題") + stat("acc", "#6fa8ff", "正答率") + stat("streak", "#ffc04d", "連続") + '</div>' +
+        chev + '</button>';
+    }
+    return '<section class="card daily-card" data-action="toggle-daily" role="button" aria-expanded="true" aria-label="今日の進み具合：問題 ' + t.count + '/' + goal + '、正答率 ' + vals.acc + '、連続 ' + streak + '日">' +
       '<svg class="rings" viewBox="0 0 100 100" aria-hidden="true">' + rings + '</svg>' +
       '<div class="daily-right">' +
       '<div class="dstats" aria-hidden="true">' + stat("count", "#3ddc7e", "問題") + stat("acc", "#6fa8ff", "正答率") + stat("streak", "#ffc04d", "連続") + '</div>' +
       '<div class="cal" aria-hidden="true">' + cells + '</div>' +
-      '</div>' +
+      '</div>' + chev +
       '</section>';
   }
 
@@ -1532,7 +1555,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var modeToggle = dailyCardHtml() +
       '<div class="mode-toggle quiz-modes">' +
       MODES.map(function (m) {
-        return '<button class="mode-btn ' + (q.mode === m ? "active" : "") + '" data-action="set-mode" data-mode="' + m + '">' + MODE_LABEL[m] + '</button>';
+        return '<button class="mode-btn ' + (q.mode === m ? "active" : "") + '" data-action="set-mode" data-mode="' + m + '" aria-label="' + MODE_LABEL[m] + '">' + MODE_SHORT[m] + '</button>';
       }).join("") +
       '</div>';
 
@@ -2474,6 +2497,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       case "close-nav-sheet": closeNavSheet(); return;
       case "toggle-vp-info": vpInfoOpen = !vpInfoOpen; updateViewportInfo(); return;
       case "goto-import": setView("import"); return;
+      case "toggle-daily": try { if (dailyOpen()) localStorage.removeItem(DAILY_OPEN_KEY); else localStorage.setItem(DAILY_OPEN_KEY, "1"); } catch (err) {} lastDaily = null; render(); return;
       case "restart-quiz": case "next-session": startQuizSession("normal"); cue("next"); render(); return;
       case "retry-missed": startQuizSession("retry", missedKeys(state.quiz)); cue("next"); render(); return;
       case "start-weak": startQuizSession("weak"); setView("quiz"); window.scrollTo(0, 0); return;
