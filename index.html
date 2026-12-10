@@ -21,8 +21,8 @@
   try {
     var np = localStorage.getItem("navLayoutPref") || "auto";
     var railAuto = (screen.width - window.innerWidth >= 40) || window.innerWidth >= 600;
-    document.documentElement.setAttribute("data-nav", np === "rail" || np === "bottom" ? np : (railAuto ? "rail" : "bottom"));
-  } catch (e) { document.documentElement.setAttribute("data-nav", "bottom"); }
+    document.documentElement.setAttribute("data-nav", np === "rail" || np === "bottom" || np === "fab" ? np : (railAuto ? "rail" : "fab"));
+  } catch (e) { document.documentElement.setAttribute("data-nav", "fab"); }
 </script>
 <style>
   :root {
@@ -610,6 +610,54 @@
   .speak-btn .speak-ic { margin-left: 0; margin-right: 4px; }
   /* 押し間違いの取り消し */
   .undo-link { display: block; margin: 8px 0 -6px auto; min-height: 36px; padding: 6px 0; border: none; background: none; color: var(--color-text-muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* ==== 2026-12-10 丸ボタンのナビ（data-nav="fab"）====
+     下のタブは出さず、右下の丸1つだけ。押すと上に4つ開き、選ぶ・外を押す・もう一度押すと閉じる。
+     ふつうの iPhone の幅の「自動」はこれ。Duo・広い画面は今まで通り右ナビ */
+  .fab-toggle, .fab-dim { display: none; }
+  html[data-nav="fab"] .app-main { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  html[data-nav="fab"] .sticky-action { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  html[data-nav="fab"] .question-card.pin-bottom { min-height: calc(100svh - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  html[data-nav="fab"] .session-complete.pin-bottom { min-height: calc(100svh - 205px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  /* 下に貼り付くボタンは、丸のぶんだけ短くする（かぶらないように） */
+  html[data-nav="fab"] .next-btn.sticky-action { width: calc(100% - 58px); }
+  html[data-nav="fab"] .question-card > .sticky-action, html[data-nav="fab"] .session-complete > .sticky-action { margin-right: 40px; }
+  html[data-nav="fab"] .question-card > .btn.sticky-action { width: calc(100% - 40px); }
+  html[data-nav="fab"] .fab-toggle {
+    display: flex; align-items: center; justify-content: center; position: fixed; z-index: 8;
+    right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
+    width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 1px solid #4a4e57; background: #1a1c21; color: #ffffff;
+    box-shadow: 0 6px 18px rgba(0,0,0,.6); cursor: pointer; transition: background-color .15s ease-out, color .15s ease-out, transform .12s ease-out;
+  }
+  .fab-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .fab-toggle .ic-close { display: none; }
+  html.fab-open .fab-toggle { background: #ffffff; color: #0a0a0a; border-color: #ffffff; }
+  html.fab-open .fab-toggle .ic-menu { display: none; }
+  html.fab-open .fab-toggle .ic-close { display: block; }
+  html[data-nav="fab"] .fab-toggle:active { transform: scale(0.92); }
+  html[data-nav="fab"] .fab-dim { display: block; position: fixed; inset: 0; z-index: 7; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .16s ease-out; }
+  html.fab-open[data-nav="fab"] .fab-dim { opacity: 1; pointer-events: auto; }
+  html[data-nav="fab"] .bottom-nav {
+    left: auto; right: calc(12px + env(safe-area-inset-right)); bottom: calc(72px + env(safe-area-inset-bottom));
+    max-width: none; margin: 0; padding: 0; flex-direction: column; align-items: flex-end; gap: 10px;
+    background: transparent; border: none; z-index: 8; visibility: hidden; pointer-events: none; transition: visibility 0s linear .2s;
+  }
+  html.fab-open[data-nav="fab"] .bottom-nav { visibility: visible; pointer-events: auto; transition: visibility 0s; }
+  html[data-nav="fab"] .nav-btn {
+    flex: none; flex-direction: row-reverse; align-items: center; gap: 8px; padding: 0; background: transparent !important;
+    font-size: 12px; font-weight: 700; color: #ffffff; opacity: 0; translate: 0 14px;
+    transition: opacity .16s ease-out var(--d, 0s), translate .24s cubic-bezier(.3,1.25,.5,1) var(--d, 0s), transform .12s ease-out;
+  }
+  html.fab-open[data-nav="fab"] .nav-btn { opacity: 1; translate: 0 0; }
+  /* 下（丸に近いほう）から順に現れる */
+  html.fab-open[data-nav="fab"] .nav-btn:nth-child(3) { --d: 35ms; }
+  html.fab-open[data-nav="fab"] .nav-btn:nth-child(2) { --d: 70ms; }
+  html.fab-open[data-nav="fab"] .nav-btn:nth-child(1) { --d: 105ms; }
+  html[data-nav="fab"] .nav-btn .nav-icon { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid #4a4e57; background: #1a1c21; color: #ffffff; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+  html[data-nav="fab"] .nav-btn .nav-icon svg { width: 20px; height: 20px; }
+  html[data-nav="fab"] .nav-btn.active .nav-icon { background: #ffffff; color: #0a0a0a; border-color: #ffffff; }
+  html[data-nav="fab"] .nav-btn > span:not(.nav-icon):not(.nav-badge):not(.spark) { background: #ffffff; color: #0a0a0a; padding: 6px 10px; border-radius: 8px; line-height: 1.2; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+  html[data-nav="fab"] .nav-sheet { align-items: center; }
 
   /* 端末の「視差効果を減らす」がオンのときは、動きを全部止める */
   @media (prefers-reduced-motion: reduce) {
@@ -2098,7 +2146,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       '</section>' +
       '<section class="card">' +
       '<h2>③ 表示の設定：ナビの位置</h2>' +
-      '<p class="hint">自動は、iPhone Duo（右に時刻の列がある画面）か画面幅600px以上なら右の縦ナビ、それ以外は下のタブになります。ナビの長押しでも選べます。</p>' +
+      '<p class="hint">自動は、iPhone Duo（右に時刻の列がある画面）か画面幅600px以上なら右の縦ナビ、それ以外は右下の丸ボタン（押すと開く）になります。ナビの長押しでも選べます。</p>' +
       navPrefButtonsHtml() +
       '<button class="btn btn-outline" data-action="toggle-vp-info">' + (vpInfoOpen ? "表示情報を閉じる" : "表示情報") + '</button>' +
       '<pre id="vp-info" class="vp-info"' + (vpInfoOpen ? "" : " hidden") + '></pre>' +
@@ -2370,15 +2418,16 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   var NAV_PREF_KEY = "navLayoutPref";
   // 自動：右にシステムの列がある（screen.width − innerWidth ≥ 40px＝Duo）か、innerWidth ≥ 600px なら右ナビ
   function railAuto() { return (screen.width - window.innerWidth >= 40) || window.innerWidth >= 600; }
-  function navPref() { try { var v = localStorage.getItem(NAV_PREF_KEY); return v === "rail" || v === "bottom" ? v : "auto"; } catch (e) { return "auto"; } }
+  function navPref() { try { var v = localStorage.getItem(NAV_PREF_KEY); return v === "rail" || v === "bottom" || v === "fab" ? v : "auto"; } catch (e) { return "auto"; } }
   function navPrefNote() {
     if (navPref() !== "auto") return "ナビの長押しでも変えられます";
-    return "自動：今は" + (railAuto() ? "右ナビ" : "下ナビ") + "（画面幅 " + window.innerWidth + "px）";
+    return "自動：今は" + (railAuto() ? "右ナビ" : "丸ボタン") + "（画面幅 " + window.innerWidth + "px）";
   }
   function applyNavLayout() {
     var pref = navPref();
-    var mode = pref === "auto" ? (railAuto() ? "rail" : "bottom") : pref;
+    var mode = pref === "auto" ? (railAuto() ? "rail" : "fab") : pref;
     document.documentElement.setAttribute("data-nav", mode);
+    if (mode !== "fab" && typeof setFabOpen === "function") setFabOpen(false);
     if (mode !== "rail" && typeof setRailOpen === "function" && railOpen) setRailOpen(false);
     // 設定欄・選択シートのボタンは、描き直さずに印だけ付け替える（取り込み欄の入力を消さない）
     var btns = document.querySelectorAll('[data-action="set-nav-pref"]');
@@ -2394,7 +2443,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   function navPrefButtonsHtml() {
     var pref = navPref();
     function b(v, label) { return '<button class="mode-btn ' + (pref === v ? "active" : "") + '" data-action="set-nav-pref" data-pref="' + v + '">' + label + '</button>'; }
-    return '<div class="mode-toggle">' + b("auto", "自動") + b("rail", "右ナビ") + b("bottom", "下ナビ") + '</div>' +
+    return '<div class="mode-toggle">' + b("auto", "自動") + b("rail", "右ナビ") + b("fab", "丸ボタン") + b("bottom", "下ナビ") + '</div>' +
       '<p class="nav-pref-note">' + escapeHtml(navPrefNote()) + '</p>';
   }
   // 画面の開閉・回転で切り替える
@@ -2443,7 +2492,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       "screen " + screen.width + " x " + screen.height + "（差 " + (screen.width - window.innerWidth) + "px）\n" +
       "safe 上/右/下/左 " + [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(function (v) { return parseFloat(v); }).join(" / ") + "\n" +
       "dpr " + window.devicePixelRatio + "・" + (standalone ? "ホーム画面から" : "Safari") + "\n" +
-      "ナビ " + (document.documentElement.getAttribute("data-nav") === "rail" ? "右" : "下") + "（設定: " + { auto: "自動", rail: "右ナビ", bottom: "下ナビ" }[navPref()] + "）";
+      "ナビ " + ({ rail: "右", fab: "丸ボタン", bottom: "下" }[document.documentElement.getAttribute("data-nav")] || "下") + "（設定: " + { auto: "自動", rail: "右ナビ", fab: "丸ボタン", bottom: "下ナビ" }[navPref()] + "）";
   }
   function updateViewportInfo() {
     var el = document.getElementById("vp-info");
@@ -2511,7 +2560,24 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     setRailOpen(false);   // ナビ以外の所をタップしたら隠す
   }, true);
 
+  // ---- 丸ボタンのナビ：押すと開く。選ぶ・外を押す・もう一度押すと閉じる ----
+  var fabOpen = false;
+  function isFab() { return document.documentElement.getAttribute("data-nav") === "fab"; }
+  function setFabOpen(open) {
+    fabOpen = !!open;
+    document.documentElement.classList.toggle("fab-open", fabOpen);
+    var b = document.querySelector(".fab-toggle");
+    if (b) { b.setAttribute("aria-expanded", fabOpen ? "true" : "false"); b.setAttribute("aria-label", fabOpen ? "メニューを閉じる" : "メニューを開く"); }
+  }
+  function fabHtml() {
+    return '<div class="fab-dim" data-action="close-fab"></div>' +
+      '<button class="fab-toggle" data-action="toggle-fab" aria-expanded="' + (fabOpen ? "true" : "false") + '" aria-label="' + (fabOpen ? "メニューを閉じる" : "メニューを開く") + '">' +
+      '<svg class="ic-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>' +
+      '<svg class="ic-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  }
+
   function navigateTo(view) {
+    if (fabOpen) setFabOpen(false);
     navAnim = { view: view, burst: state.view !== view };
     if (state.view !== view) cue("view");
     setView(view);
@@ -2599,7 +2665,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     app.innerHTML =
       '<header class="app-header"><span class="sync-badge" id="sync-badge" role="status">' + escapeHtml(syncBadgeText()) + '</span><h1>英単語クイズ</h1>' + themeButtonHtml() + '</header>' +
       '<main class="app-main">' + viewHtml() + '</main>' +
-      navHtml() + railHandleHtml();
+      navHtml() + railHandleHtml() + fabHtml();
     // 進み具合の棒は、前の長さからなめらかに伸ばす
     var bar = app.querySelector(".progress-bar span");
     if (bar) {
@@ -2628,6 +2694,8 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     switch (action) {
       case "nav": navigateTo(target.dataset.view); return;
       case "open-rail": setRailOpen(true); return;
+      case "toggle-fab": setFabOpen(!fabOpen); return;
+      case "close-fab": setFabOpen(false); return;
       case "toggle-theme": cycleTheme(); return;
       case "set-nav-pref": setNavPref(target.dataset.pref); return;
       case "close-nav-sheet": closeNavSheet(); return;
