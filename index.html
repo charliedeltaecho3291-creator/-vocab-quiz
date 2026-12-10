@@ -591,7 +591,7 @@
 <div id="app"></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
-import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
+import { getFirestore, doc, onSnapshot, setDoc, runTransaction } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
 
 var firebaseConfig = {
   apiKey: "AIzaSyA_cK2EZobBh8iRMYCL0WbtTPFWwr9iUrU",
@@ -787,13 +787,40 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     return n ? "同期待ち " + n + "語" : "";
   }
   function updateSyncBadge() { var el = document.getElementById("sync-badge"); if (el) el.textContent = syncBadgeText(); }
-  function flushPending() {
+  // 同期待ちの単語を共有リストに足す（2026-12-10）。
+  // 端末の控えで共有リスト全体を上書きしないよう、サーバーの今のリストを読み、無い単語だけを足して書く（transaction）。
+  // サーバーが共有リストについて答える前（remoteWordsReady が false）と、電波がないときは送らない
+  var remoteWordsReady = false;
+  var syncingPending = false;
+  function syncPending() {
     var pending = loadPending();
-    if (!pending.length || !navigator.onLine) return;
-    var have = {}; state.words.forEach(function (w) { have[wkey(w)] = true; });
-    pending.forEach(function (w) { if (!have[wkey(w)]) { have[wkey(w)] = true; state.words.push(w); } });
-    pushWordsUpdate(state.words, function () { savePending([]); }, function () {});
+    if (!pending.length) return Promise.resolve(0);
+    if (!remoteWordsReady || !navigator.onLine) return Promise.reject(new Error("まだ共有データを受け取っていません"));
+    if (syncingPending) return Promise.reject(new Error("同期中です"));
+    syncingPending = true;
+    var sent = {}; pending.forEach(function (w) { sent[wkey(w)] = true; });
+    return runTransaction(db, function (tx) {
+      return tx.get(wordsDocRef).then(function (snap) {
+        var remote = [];
+        if (snap.exists()) {
+          if (!Array.isArray(snap.data().words)) throw new Error("共有データの形が想定と違います");
+          remote = snap.data().words;
+        }
+        var have = {}; remote.forEach(function (w) { have[wkey(w)] = true; });
+        var missing = pending.filter(function (w) { var k = wkey(w); if (have[k]) return false; have[k] = true; return true; });
+        if (missing.length) tx.set(wordsDocRef, { words: remote.concat(missing) });
+        return missing.length;
+      });
+    }).then(function (n) {
+      syncingPending = false;
+      // 送った分だけを同期待ちから外す（同期の間に取り込んだ分は残して、続けて送る）
+      var rest = loadPending().filter(function (w) { return !sent[wkey(w)]; });
+      savePending(rest);
+      if (rest.length) syncPending().catch(function () {});
+      return n;
+    }, function (e) { syncingPending = false; throw e; });
   }
+  function flushPending() { syncPending().catch(function () {}); }
   window.addEventListener("online", function () { updateSyncBadge(); flushPending(); });
   window.addEventListener("offline", updateSyncBadge);
 
@@ -805,10 +832,10 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var pending = loadPending();
     if (pending.length) {
       var have = {}; words.forEach(function (w) { have[wkey(w)] = true; });
-      var missing = pending.filter(function (w) { return !have[wkey(w)]; });
+      var missing = pending.filter(function (w) { var k = wkey(w); if (have[k]) return false; have[k] = true; return true; });
       if (missing.length) {
-        words = words.concat(missing);
-        pushWordsUpdate(words, function () { savePending([]); }, function () {});
+        words = words.concat(missing);   // 画面には同期待ちの単語も出す。共有リストへは syncPending が足す
+        flushPending();
       } else if (meta && !meta.hasPendingWrites && !meta.fromCache) {
         savePending([]);  // サーバーに全部届いたのを確かめてから消す
       }
@@ -832,15 +859,16 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
 
   function subscribeToWords() {
     onSnapshot(wordsDocRef, function (snap) {
+      // サーバーからの答え（端末内の仮の通知ではない）が来たら、取り込み・復元を送ってよい
+      var first = !remoteWordsReady && !snap.metadata.fromCache;
+      if (first) remoteWordsReady = true;
       if (snap.exists() && Array.isArray(snap.data().words)) {
         applyRemoteWords(snap.data().words, snap.metadata);
       } else if (!snap.metadata.fromCache) {
-        // オフライン起動時は「データなし」の仮の通知が来るので、サーバーが本当に空と答えたときだけ作る
-        // （そうしないとサンプル5語で共有リストを上書きしてしまう）
-        setDoc(wordsDocRef, { words: SAMPLE_DATA }).catch(function (e) {
-          console.error("Failed to seed shared word list:", e);
-        });
+        // サーバーに共有リストがない。サンプルでは作らない（2026-12-10〜）。同期待ちの単語があればそれで作る
+        flushPending();
       }
+      if (first && state.view === "quiz" && state.words.length === 0) render();   // 「読み込んでいます」の表示を消す
     }, function (error) {
       console.error("Firestore sync error (staying on local/cached data):", error);
     });
@@ -862,13 +890,9 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
 
   function subscribeToStats() {
     onSnapshot(statsDocRef, function (snap) {
+      // サーバーに記録がなくても、空の記録では作らない（2026-12-10〜）。次に答えたときに作られる
       if (snap.exists() && snap.data().perWord) {
         applyRemoteStats(snap.data());
-      } else if (!snap.metadata.fromCache) {
-        // 単語と同じく、オフライン時の仮の通知で記録を空にしない
-        setDoc(statsDocRef, { perWord: {} }).catch(function (e) {
-          console.error("Failed to seed shared stats:", e);
-        });
       }
     }, function (error) {
       console.error("Firestore stats sync error (staying on local/cached data):", error);
@@ -1493,6 +1517,12 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   function renderQuizView() {
     var q = state.quiz;
     if (state.words.length === 0) {
+      // 共有データを受け取る前は「登録なし」と決めつけない（入れ直した直後は端末が空なだけ）
+      if (!remoteWordsReady) {
+        return '<div class="view quiz-view empty-state"><p>' +
+          (navigator.onLine ? '共有データを読み込んでいます…' : 'オフラインです。電波のある所で開くと、単語が読み込まれます。') +
+          '</p></div>';
+      }
       return '<div class="view quiz-view empty-state">' +
         '<p>まだ単語が登録されていません。</p>' +
         '<button class="btn btn-primary" data-action="goto-import">取り込み画面へ</button>' +
@@ -1986,25 +2016,33 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     }
     // 先に「同期待ち」として端末に残す（電波がないまま閉じても消えない）
     savePending(loadPending().concat(newWords));
+    cacheWordsLocally(state.words);
+    textarea.value = "";
+    syncImportButton();
+    // 共有データを受け取る前・電波がないときは送らない（端末の控えで共有リストを上書きしないため）。あとで自動で足す
+    if (!remoteWordsReady || !navigator.onLine) {
+      msgEl.textContent = added + "件をこの端末に保存しました" + skipNote + "。" +
+        (navigator.onLine ? "共有データを受け取りしだい" : "電波のある所でアプリを開くと") + "、自動で同期します。";
+      msgEl.className = "message success";
+      return;
+    }
     var done = false;
     msgEl.textContent = "同期中...";
     msgEl.className = "message";
     var waitTimer = setTimeout(function () {
       if (done) return;
-      msgEl.textContent = added + "件をこの端末に保存しました" + skipNote + "。電波のある所でアプリを開くと、自動で同期します。";
+      msgEl.textContent = added + "件をこの端末に保存しました" + skipNote + "。電波が安定したら、自動で同期します。";
       msgEl.className = "message success";
-    }, navigator.onLine ? 6000 : 300);
-    pushWordsUpdate(state.words, function () {
-      done = true; clearTimeout(waitTimer); savePending([]);
+    }, 6000);
+    syncPending().then(function () {
+      done = true; clearTimeout(waitTimer);
       msgEl.textContent = added + "件追加しました" + skipNote + "。他の端末にも反映されます。";
       msgEl.className = "message success";
     }, function (e) {
       done = true; clearTimeout(waitTimer);
-      msgEl.textContent = "この端末には追加されましたが、オンライン同期に失敗しました（" + e.message + "）。ネットワーク接続をご確認ください。";
+      msgEl.textContent = added + "件をこの端末に保存しましたが、同期はまだです（" + e.message + "）。電波のある所でアプリを開き直すと、自動で同期します。";
       msgEl.className = "message error";
     });
-    textarea.value = "";
-    syncImportButton();
   }
 
   function handleExportWords() {
@@ -2030,6 +2068,10 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var msgEl = document.getElementById("restore-message");
     var prev; try { prev = JSON.parse(localStorage.getItem("vocabQuizBeforeRestore_v1") || "null"); } catch (e) { prev = null; }
     if (!Array.isArray(prev)) return;
+    if (!remoteWordsReady || !navigator.onLine) {
+      if (msgEl) { msgEl.textContent = "まだ共有データを受け取っていないので、元に戻すのを止めました。電波のある所で数秒待ってから、もう一度押してください。"; msgEl.className = "message error"; }
+      return;
+    }
     state.words = prev;
     resetAllSessions();
     pushWordsUpdate(state.words, function () {
@@ -2080,6 +2122,12 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       }
       if (!navigator.onLine) {
         msgEl.textContent = "電波がないので復元を止めました。電波のある所でもう一度選んでください。";
+        msgEl.className = "message error";
+        e.target.value = "";
+        return;
+      }
+      if (!remoteWordsReady) {
+        msgEl.textContent = "まだ共有データを受け取っていないので、復元を止めました。数秒待ってから、もう一度選んでください。";
         msgEl.className = "message error";
         e.target.value = "";
         return;
