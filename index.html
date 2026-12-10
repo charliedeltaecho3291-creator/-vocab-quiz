@@ -591,6 +591,26 @@
   html[data-nav="rail"] .rail-handle.hint::before { animation: handle-hint .5s ease-in-out .5s; }
   @keyframes handle-hint { 20% { transform: translateX(-5px); } 45% { transform: translateX(0); } 70% { transform: translateX(-5px); } 100% { transform: translateX(0); } }
 
+  /* ==== 2026-12-10 クイズ画面をすっきり ==== */
+  /* 題は小さく（1行ぶん詰める） */
+  .app-header { padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 2px; }
+  .app-header h1 { font-size: 0.8rem; font-weight: 600; color: var(--color-text-muted); letter-spacing: .1em; }
+  .sync-badge { top: calc(env(safe-area-inset-top) + 5px); }
+  /* 進み具合：左に「残り n語」、右に復習待ち・未学習。下に細い棒 */
+  .progress-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; }
+  .progress-row .progress-text { text-align: left; }
+  .progress-row .session-kind { margin: 0; }
+  .srs-note { font-size: 12px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* 答えた後：外れの選択肢は薄くして、正解と解説に目が行くように */
+  .choice-btn:disabled:not(.is-right):not(.is-answer):not(.is-wrong) { opacity: 0.4; }
+  /* 読み上げ */
+  [data-action="speak"] { cursor: pointer; }
+  .speak-ic { width: 1em; height: 1em; margin-left: 6px; vertical-align: -0.14em; fill: none; stroke: var(--color-text-muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .speak-btn { display: inline-flex; align-items: center; gap: 2px; min-height: 36px; padding: 4px 12px 4px 6px; margin-bottom: 4px; border-radius: 999px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text-muted); font-size: 13px; }
+  .speak-btn .speak-ic { margin-left: 0; margin-right: 4px; }
+  /* 押し間違いの取り消し */
+  .undo-link { display: block; margin: 8px 0 -6px auto; min-height: 36px; padding: 6px 0; border: none; background: none; color: var(--color-text-muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+
   /* 端末の「視差効果を減らす」がオンのときは、動きを全部止める */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -899,9 +919,14 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     });
   }
 
+  var remoteStatsReady = false;
   function subscribeToStats() {
     onSnapshot(statsDocRef, function (snap) {
       // サーバーに記録がなくても、空の記録では作らない（2026-12-10〜）。次に答えたときに作られる
+      // サーバーの答えが来る前の通知は使わない：「＋1」だけ送る形にしたので、その時点の通知には
+      // いま答えた分しか入っておらず、端末の控え（これまでの記録）を上書きしてしまう
+      if (!snap.metadata.fromCache) remoteStatsReady = true;
+      if (!remoteStatsReady) return;
       if (snap.exists() && snap.data().perWord) {
         applyRemoteStats(snap.data());
       }
@@ -925,19 +950,38 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     return { today: today, week: week, streak: streak };
   }
 
-  function recordAnswer(word, correct) {
+  // ---- 忘れかけた頃に出す（間隔反復、2026-12-10）----
+  // 単語ごとの記録に lv（段階 0〜5）と due（次の出番の日 "YYYY-MM-DD"）を足す。correct / incorrect はそのまま。
+  // その回で最初の答えが正解 → 段階を1つ上げ、次の出番を 1→3→7→16→35日後に。不正解 → 段階0・翌日。
+  // 出番より前に出た単語（苦手の復習など）を正解しても、段階は上げない
+  var SRS_DAYS = [0, 1, 3, 7, 16, 35];
+  var NEW_PER_SESSION = 8;   // 1回20語のうち、新しい単語の最低数（復習が少なければ、新しい単語で埋める）
+  function isDue(s, today) { return !!s && (!s.due || s.due <= today); }
+  function srsCounts() {
+    var today = dayKey(new Date()), due = 0, fresh = 0;
+    state.words.forEach(function (w) { var s = statOf(w); if (!s) fresh++; else if (isDue(s, today)) due++; });
+    return { due: due, fresh: fresh };
+  }
+
+  // 共有の記録へは「この単語に＋1、今日に＋1」と、変わった lv / due だけを送る（丸ごと上書きしない）
+  function recordAnswer(word, correct, first) {
     var key = word.english.trim().toLowerCase();
     var perWord = state.stats.perWord || (state.stats.perWord = {});
     var entry = perWord[key] || (perWord[key] = { correct: 0, incorrect: 0 });
-    if (correct) entry.correct++; else entry.incorrect++;
+    var prev = { lv: entry.lv, due: entry.due };
+    if (correct) entry.correct = (entry.correct || 0) + 1; else entry.incorrect = (entry.incorrect || 0) + 1;
+    var now = new Date(), t = dayKey(now);
+    var wordDelta = {}; wordDelta[correct ? "correct" : "incorrect"] = increment(1);
+    if (first) {
+      if (!correct) { entry.lv = 0; entry.due = dayKey(dayOffset(now, 1)); }
+      else if (!entry.due || entry.due <= t) { entry.lv = Math.min(5, (entry.lv || 0) + 1); entry.due = dayKey(dayOffset(now, SRS_DAYS[entry.lv])); }
+      if (entry.lv !== prev.lv || entry.due !== prev.due) { wordDelta.lv = entry.lv; wordDelta.due = entry.due; }
+    }
     // 日付ごとの回数（今日・今週・続けた日数のため）。120日より前は捨てる
     var daily = state.stats.daily || (state.stats.daily = {});
-    var t = dayKey(new Date()), d = daily[t] || (daily[t] = { a: 0, c: 0 });
+    var d = daily[t] || (daily[t] = { a: 0, c: 0 });
     d.a++; if (correct) d.c++;
     var cutoff = dayKey(new Date(Date.now() - 120 * 86400000));
-    // 共有の記録へは「この単語に＋1、今日に＋1」だけを送る（2026-12-10〜）。
-    // 以前は端末の控えを丸ごと書いていたので、古い控えの端末が答えると、ほかの端末の新しい記録を消すことがあった
-    var wordDelta = {}; wordDelta[correct ? "correct" : "incorrect"] = increment(1);
     var dayDelta = { a: increment(1) }; if (correct) dayDelta.c = increment(1);
     var delta = { perWord: {}, daily: {} };
     delta.perWord[key] = wordDelta;
@@ -947,6 +991,34 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     setDoc(statsDocRef, delta, { merge: true }).catch(function (e) {
       console.error("Failed to sync stats:", e);
     });
+    return { key: key, day: t, prev: prev };
+  }
+
+  // 押し間違いの取り消し：直前の1問の記録を元に戻す
+  function unrecordAnswer(u) {
+    var entry = (state.stats.perWord || {})[u.rec.key];
+    if (!entry) return;
+    var f = u.correct ? "correct" : "incorrect";
+    entry[f] = Math.max(0, (entry[f] || 0) - 1);
+    var wordDelta = {}; wordDelta[f] = increment(-1);
+    if (u.first) {
+      ["lv", "due"].forEach(function (k) {
+        if (entry[k] === u.rec.prev[k]) return;
+        if (u.rec.prev[k] === undefined) { delete entry[k]; wordDelta[k] = deleteField(); }
+        else { entry[k] = u.rec.prev[k]; wordDelta[k] = u.rec.prev[k]; }
+      });
+    }
+    var d = (state.stats.daily || {})[u.rec.day];
+    var dayDelta = { a: increment(-1) };
+    if (d) { d.a = Math.max(0, d.a - 1); if (u.correct) d.c = Math.max(0, (d.c || 0) - 1); }
+    if (u.correct) dayDelta.c = increment(-1);
+    var delta = { perWord: {}, daily: {} };
+    delta.perWord[u.rec.key] = wordDelta;
+    delta.daily[u.rec.day] = dayDelta;
+    cacheStatsLocally(state.stats);
+    setDoc(statsDocRef, delta, { merge: true }).catch(function (e) { console.error("Failed to sync stats:", e); });
+    var ld = loadDaily()[u.rec.day];
+    if (ld) { ld.count = Math.max(0, ld.count - 1); if (u.correct) ld.correct = Math.max(0, ld.correct - 1); saveDaily(); }
   }
 
   // ---- 今日の進み具合（2026-11-20）----
@@ -1051,7 +1123,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   }
 
   // ---- Quiz session logic ----
-  // 1回20語。苦手な単語（最大8）＋まだ出ていない単語（最大4、ランダム）＋残りは全単語からランダム。
+  // 1回20語。出番が来た復習（最大12）＋新しい単語（8語以上、復習が少なければその分も）。2026-12-10〜
   // 進み具合はモードごとに持ち、端末に保存する（タブに触れても、アプリが読み直されても消えない）
   var SESSION_SIZE = 20;
   var SESSION_KEY = "vocabQuizSession_v1";
@@ -1106,9 +1178,16 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         used[k] = true; chosen.push(list[i]); n--;
       }
     }
-    take(weakList(pool), 8);
-    take(shuffle(pool.filter(function (w) { return !statOf(w); })), 4);  // 新しく入れた順に偏らないよう混ぜる
-    take(shuffle(pool), SESSION_SIZE);
+    // 出番が来た復習（出番の古い順。まだ出番の日がない昔の記録は先頭で、苦手な順）→ 新しい単語 → 足りなければ出番の近い順
+    var today = dayKey(new Date()), fresh = [], due = [], later = [];
+    pool.forEach(function (w) { var s = statOf(w); if (!s) fresh.push(w); else if (isDue(s, today)) due.push(w); else later.push(w); });
+    function weak(w) { var s = statOf(w); return (s.incorrect || 0) - (s.correct || 0) * 0.5; }
+    due.sort(function (a, b) { var da = statOf(a).due || "", db = statOf(b).due || ""; return da < db ? -1 : da > db ? 1 : weak(b) - weak(a); });
+    later.sort(function (a, b) { return statOf(a).due < statOf(b).due ? -1 : statOf(a).due > statOf(b).due ? 1 : 0; });
+    take(due, SESSION_SIZE - NEW_PER_SESSION);
+    take(shuffle(fresh), SESSION_SIZE);   // 新しく入れた順に偏らないよう混ぜる
+    take(due, SESSION_SIZE);
+    take(later, SESSION_SIZE);
     return shuffle(chosen);
   }
 
@@ -1250,15 +1329,42 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   var comboCount = 0;   // 続けて正解している数（どのモードでも。間違えたら0）
 
   // 1回目の答えだけを「一度で正解／ミス」として数える
+  var lastAnswer = null;   // 直前の1問（押し間違いの取り消し用。保存はしない）
   function noteResult(correct) {
     var q = state.quiz, k = wkey(q.current);
-    if (!(k in q.firstTry)) q.firstTry[k] = correct ? 1 : 0;
+    var first = !(k in q.firstTry);
+    var u = { q: q, n: q.questionNumber, word: q.current, key: k, correct: correct, first: first, combo: comboCount };
+    if (first) q.firstTry[k] = correct ? 1 : 0;
     if (correct) q.masteredCount++; else requeueCurrent();
-    recordAnswer(q.current, correct);
+    u.rec = recordAnswer(q.current, correct, first);
     recordDaily(correct);
     comboCount = correct ? comboCount + 1 : 0;
+    lastAnswer = u;
     saveSessions();
   }
+  // 取り消せるのは、答えた直後の画面だけ（選択式・穴埋め・並べ替え）
+  function canUndo() {
+    var q = state.quiz, u = lastAnswer;
+    return !!(u && u.q === q && u.n === q.questionNumber && q.answered && q.current === u.word && q.mode !== "flashcard");
+  }
+  function undoLastAnswer() {
+    if (!canUndo()) return;
+    var u = lastAnswer, q = u.q; lastAnswer = null;
+    clearTimeout(advTimer); advTimer = null; advTag = ""; fillSwap = null;
+    if (u.first) delete q.firstTry[u.key];
+    if (u.correct) q.masteredCount = Math.max(0, q.masteredCount - 1);
+    else { var i = q.queue.indexOf(u.word); if (i !== -1) q.queue.splice(i, 1); }
+    q.answered = false; q.isCorrect = null; q.selectedChoice = null; q.gaveUp = false;
+    comboCount = u.combo;
+    unrecordAnswer(u);
+    saveSessions();
+  }
+  // 読み上げ用：「A / B」「(補足)」「[X]」を外す
+  function speakText(english) { return String(english).replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\s*\/\s*/g, ", ").replace(/\s+/g, " ").trim(); }
+  var SPEAK_KEY = "quizAutoSpeak";   // "0" で自動の読み上げをしない（端末ごと）
+  function autoSpeak() { try { return localStorage.getItem(SPEAK_KEY) !== "0"; } catch (e) { return true; } }
+  var ICON_SPEAK = '<svg class="speak-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+  function speakAttr(text) { return ' data-action="speak" data-text="' + escapeHtml(text) + '"'; }
 
   // 英語の読み上げ（en-US）。押した操作の中で呼ぶ（iPhoneは操作の外だと鳴らない）
   function speak(text) {
@@ -1280,7 +1386,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     q.selectedChoice = englishValue;
     q.isCorrect = englishValue === q.current.english;
     noteResult(q.isCorrect);
-    if (q.isCorrect) speak(q.current.english);
+    if (q.isCorrect && autoSpeak()) speak(speakText(q.current.english));
     if (q.mode === "fill" && !q.isCorrect) {
       var tag = fillSwap = { q: q, n: q.questionNumber };
       setTimeout(function () {
@@ -1293,9 +1399,10 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   }
 
   // 選択式・穴埋めは、答えたら自動で次へ（時間は取り込み画面の⑤で選ぶ。「自分で進む」なら自動では進まない）
-  var advTimer = null, advTag = "";
+  var advTimer = null, advTag = "", advHold = false;
   function scheduleAutoAdvance() {
     var q = state.quiz;
+    if (advHold) return;   // 解説カードに触れている間は進まない（離すと、また最初から数える）
     if (!q || q.finished || !q.answered || (q.mode !== "choice" && q.mode !== "fill")) return;
     var ms = PACES[advancePace()].ms;
     if (!ms) return;
@@ -1312,6 +1419,14 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       if (state.view === "quiz") { cue(afterQuizStep()); render(); window.scrollTo(0, 0); }
     }, q.isCorrect ? ms[0] : ms[1]);
   }
+
+  document.addEventListener("pointerdown", function (e) {
+    if (!e.target.closest || !e.target.closest(".explain-card")) return;
+    advHold = true; clearTimeout(advTimer); advTimer = null; advTag = "";
+  });
+  ["pointerup", "pointercancel"].forEach(function (t) {
+    document.addEventListener(t, function () { if (!advHold) return; advHold = false; if (state.view === "quiz") scheduleAutoAdvance(); });
+  });
 
   function submitArrange() {
     var q = state.quiz;
@@ -1385,8 +1500,8 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
 
   function answerDetailHtml(w, noHead, noJa) {
     return '<div class="answer-detail">' +
-      (noHead ? '' : '<div class="english-text">' + escapeHtml(w.english) + '</div>') +
-      '<div class="example-text">' + highlightExample(w.example, w.english) + '</div>' +
+      (noHead ? '' : '<div class="english-text"' + speakAttr(speakText(w.english)) + '>' + escapeHtml(w.english) + ICON_SPEAK + '</div>') +
+      '<div class="example-text"' + speakAttr(w.example) + '>' + highlightExample(w.example, w.english) + '</div>' +
       (noJa ? '' : '<div class="example-ja-text">' + escapeHtml(w.exampleJa) + '</div>') +
       extraDetailsHtml(w) +
       '</div>';
@@ -1412,7 +1527,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
               : '<button class="btn btn-primary" data-action="next-session">次の' + SESSION_SIZE + '語</button>') +
       (missed.length ? '<button class="btn btn-outline" data-action="retry-missed">ミスだけもう一度（' + missed.length + '語）</button>' : '') +
       '</div>' +
-      (parked ? '' : '<details class="complete-note"><summary>次の20語の選び方<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>苦手な単語（最大8語）と、まだ一度も出ていない単語（最大4語）を優先し、残りは全単語からランダムに選びます。</details>') +
+      (parked ? '' : '<details class="complete-note"><summary>次の20語の選び方<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>正解した単語は、1日後→3日後→7日後→16日後→35日後と、忘れかけた頃にもう一度出ます。間違えた単語は翌日に出ます。1回20語は、出番が来た復習（最大12語）と新しい単語（8語以上）です。</details>') +
       '</div>';
   }
 
@@ -1519,15 +1634,18 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     return '<button class="btn btn-primary next-btn sticky-action" data-action="next-question">次の問題へ</button>';
   }
 
+  function undoLinkHtml() { return canUndo() ? '<button class="undo-link" data-action="undo-answer">押し間違い？ 取り消す</button>' : ''; }
+
   function explainCardHtml(q, w) {
     var picked = null;
     if (!q.isCorrect) q.choices.forEach(function (c) { if (c.english === q.selectedChoice) picked = c; });
     return '<div class="card explain-card">' +
-      '<div class="explain-en">' + escapeHtml(w.english) + '</div>' +
+      '<div class="explain-en"' + speakAttr(speakText(w.english)) + '>' + escapeHtml(w.english) + ICON_SPEAK + '</div>' +
       '<div class="explain-ja">' + escapeHtml(w.japanese) + '</div>' +
-      '<div class="explain-ex">' + highlightExample(w.example, w.english) + '</div>' +
+      '<div class="explain-ex"' + speakAttr(w.example) + '>' + highlightExample(w.example, w.english) + '</div>' +
       '<div class="explain-exja">' + escapeHtml(w.exampleJa) + '</div>' +
       (picked ? '<div class="explain-picked">選んだ <b>' + escapeHtml(picked.english) + '</b> は「' + escapeHtml(picked.japanese) + '」</div>' : '') +
+      undoLinkHtml() +
       '</div>';
   }
 
@@ -1582,10 +1700,11 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
 
     var kindLabel = { weak: "苦手な単語の復習", retry: "ミスした単語の復習" }[q.kind];
     var pct = Math.round((q.masteredCount / q.totalUnique) * 100);
-    var progressHtml = (kindLabel ? '<div class="session-kind">' + kindLabel + '</div>' : '') +
-      '<div class="progress-text">残り <b>' + (q.totalUnique - q.masteredCount) + '</b>語　・　' + q.totalUnique + '語中 ' + q.masteredCount + '語正解</div>' +
-      '<div class="progress-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
-      (missedKeys(q).length ? '<div class="progress-note">ミスした単語は、あとでもう一度出ます</div>' : '');
+    var sc = srsCounts();
+    var progressHtml =
+      '<div class="progress-row"><span class="progress-text">' + (kindLabel ? '<span class="session-kind">' + kindLabel + '</span>　' : '') + '残り <b>' + (q.totalUnique - q.masteredCount) + '</b>語</span>' +
+      '<span class="srs-note">復習待ち ' + sc.due + '語 ・ 未学習 ' + sc.fresh + '語</span></div>' +
+      '<div class="progress-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></div>';
 
     var w = q.current;
     var questionHtml = "";
@@ -1690,7 +1809,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       '<div class="japanese-text">' + escapeHtml(w.exampleJa) + '</div>' +
       (q.gaveUp ? '<div class="result-text incorrect">' + ICON_CROSS + '答えを表示しました</div>' : verdictHtml(q.isCorrect)) +
       yours +
-      answerDetailHtml(w, false, true) +
+      answerDetailHtml(w, false, true) + undoLinkHtml() +
       '<button class="btn btn-primary sticky-action" data-action="next-question">次の問題へ</button>' +
       '</div>';
   }
@@ -1775,7 +1894,8 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       '<div class="japanese-text">' + escapeHtml(w.japanese) + '</div>' +
       '</div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
       (open ? '<div class="word-detail">' + (w.pos && state.list.sort !== "pos" ? '<div class="pos-badge">' + escapeHtml(w.pos) + '</div>' : '') +
-        '<div class="example-text">' + highlightExample(w.example, w.english) + '</div>' +
+        '<button class="speak-btn"' + speakAttr(speakText(w.english)) + '>' + ICON_SPEAK + '発音を聞く</button>' +
+        '<div class="example-text"' + speakAttr(w.example) + '>' + highlightExample(w.example, w.english) + '</div>' +
         '<div class="example-ja-text">' + escapeHtml(w.exampleJa) + '</div>' +
         extraDetailsHtml(w) + '</div>' : '') +
       '</div>';
@@ -1999,11 +2119,19 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       '</section>' +
       '<section class="card">' +
       '<h2>⑤ 次の問題へ進むタイミング</h2>' +
-      '<p class="hint">選択式・穴埋めで答えたあと、解説を見てから次へ進むまでの時間です。「速い」以外は「次の問題へ」ボタンも出るので、待たずに進めます。</p>' +
+      '<p class="hint">選択式・穴埋めで答えたあと、解説を見てから次へ進むまでの時間です。「速い」以外は「次の問題へ」ボタンも出るので、待たずに進めます。解説カードに触れている間は進みません。</p>' +
       '<select id="pace-select" class="goal-select" aria-label="次の問題へ進むタイミング">' +
       Object.keys(PACES).map(function (k) {
         return '<option value="' + k + '"' + (k === advancePace() ? ' selected' : '') + '>' + PACES[k].label + (k === DEFAULT_PACE ? '（初期値）' : '') + '</option>';
       }).join("") +
+      '</select>' +
+      '</section>' +
+      '<section class="card">' +
+      '<h2>⑥ 読み上げ</h2>' +
+      '<p class="hint">正解したとき・カードの答えを開いたときに、英語を自動で読み上げます。英語や例文を押すと、いつでも読み上げます（iPhone の消音スイッチがオンだと鳴りません）。</p>' +
+      '<select id="speak-select" class="goal-select" aria-label="自動の読み上げ">' +
+      '<option value="1"' + (autoSpeak() ? ' selected' : '') + '>自動で読み上げる（初期値）</option>' +
+      '<option value="0"' + (autoSpeak() ? '' : ' selected') + '>押したときだけ</option>' +
       '</select>' +
       '</section>' +
       '</div>';
@@ -2522,7 +2650,9 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       case "submit-choice": submitChoice(target.dataset.value); cue("answer"); render(); return;
       case "next-question": clearTimeout(advTimer); advTimer = null; fillSwap = null; advanceQuestion(); saveSessions(); cue(afterQuizStep()); render(); window.scrollTo(0, 0); return;
       case "flashcard-again": flashcardResult(false); cue(afterQuizStep()); render(); window.scrollTo(0, 0); return;
-      case "reveal-flashcard": state.quiz.revealed = true; saveSessions(); cue("answer"); render(); return;
+      case "reveal-flashcard": state.quiz.revealed = true; if (autoSpeak()) speak(speakText(state.quiz.current.english)); saveSessions(); cue("answer"); render(); return;
+      case "speak": speak(target.dataset.text); return;
+      case "undo-answer": undoLastAnswer(); render(); return;
       case "flashcard-remembered": flashcardResult(true); cue(afterQuizStep()); render(); window.scrollTo(0, 0); return;
       case "arrange-select": selectArrangeToken(parseInt(target.dataset.id, 10)); saveSessions(); cue("place"); render(); return;
       case "arrange-deselect": deselectArrangeToken(parseInt(target.dataset.id, 10)); saveSessions(); render(); return;
@@ -2544,6 +2674,9 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     }
     if (e.target && e.target.id === "pace-select") {
       try { localStorage.setItem(PACE_KEY, PACES[e.target.value] ? e.target.value : DEFAULT_PACE); } catch (err) {}
+    }
+    if (e.target && e.target.id === "speak-select") {
+      try { if (e.target.value === "0") localStorage.setItem(SPEAK_KEY, "0"); else localStorage.removeItem(SPEAK_KEY); } catch (err) {}
     }
     if (e.target && e.target.id === "goal-select") {
       try { localStorage.setItem(GOAL_KEY, String(parseInt(e.target.value, 10) || DEFAULT_GOAL)); } catch (err) {}
