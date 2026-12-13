@@ -700,6 +700,8 @@
   .edit-msg:not(:empty) { margin-bottom: 8px; }
   .edit-msg.busy { color: var(--color-text-muted); }
   .edit-buttons { display: flex; gap: 10px; }
+  .edit-buttons[hidden] { display: none; }
+  .edit-buttons.edit-discard .btn-outline { flex: 0 0 46%; }
   .edit-buttons .btn { margin-top: 0; }
   .edit-buttons .btn-outline { flex: 0 0 38%; }
 
@@ -959,20 +961,22 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   // 単語の数は変わらない（Firestore のルール「単語数が減る書き込みは通らない」のまま使える）。
   // サーバーの答えの前・電波がないときは送らない
   var wordOpBusy = false;
-  function updateSharedWord(oldKey, change) {
-    if (wordOpBusy) return Promise.reject(new Error("前の保存がまだ終わっていません。少し待ってください。"));
-    if (!navigator.onLine) return Promise.reject(new Error("電波がないので保存できません。電波のある所で、もう一度押してください。"));
-    if (!remoteWordsReady) return Promise.reject(new Error("まだ共有データを受け取っていません。数秒待ってから、もう一度押してください。"));
+  // cannot：知らせに使う言葉（「外せません」「戻せません」「保存できません」）
+  function updateSharedWord(oldKey, change, cannot) {
+    var retry = "アプリを開き直して、もう一度試してください。";
+    if (wordOpBusy) return Promise.reject(new Error("前の操作がまだ終わっていません。少し待ってください。"));
+    if (!navigator.onLine) return Promise.reject(new Error("電波がないので、いまは" + cannot + "。電波のある所で、もう一度押してください。"));
+    if (!remoteWordsReady) return Promise.reject(new Error("まだ読み込み中です。数秒待ってから、もう一度押してください。"));
     wordOpBusy = true;
     return runTransaction(db, function (tx) {
       return tx.get(wordsDocRef).then(function (snap) {
-        if (!snap.exists() || !Array.isArray(snap.data().words)) throw new Error("共有データの形が想定と違います");
+        if (!snap.exists() || !Array.isArray(snap.data().words)) throw new Error(cannot + "でした。" + retry);
         var remote = snap.data().words, idx = -1;
         for (var i = 0; i < remote.length; i++) { if (wkey(remote[i]) === oldKey) { idx = i; break; } }
-        if (idx < 0) throw new Error("この単語はまだ共有データにありません（同期待ちかもしれません）。少し待ってから、もう一度押してください。");
+        if (idx < 0) throw new Error("この単語はまだ同期が終わっていません。少し待ってから、もう一度押してください。");
         var next = change(remote[idx], remote, idx);
         var out = remote.slice(); out[idx] = next;
-        if (out.length !== remote.length) throw new Error("単語の数が変わるので止めました");
+        if (out.length !== remote.length) throw new Error(cannot + "でした。" + retry);
         tx.set(wordsDocRef, { words: out });
         return next;
       });
@@ -983,25 +987,25 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       var n = {}; Object.keys(w).forEach(function (k) { if (k !== "hidden") n[k] = w[k]; });
       if (hidden) n.hidden = true;
       return n;
-    });
+    }, hidden ? "外せません" : "戻せません");
   }
   var EDIT_FIELDS = ["english", "japanese", "pos", "example", "exampleJa", "etymology", "nuance", "related"];
   var EDIT_REQUIRED = { english: "英語", japanese: "意味", example: "例文", exampleJa: "例文の訳" };
   function saveWordEdit(oldKey, values) {
     var clean = {};
     EDIT_FIELDS.forEach(function (f) { clean[f] = String(values[f] || "").trim(); });
-    for (var f in EDIT_REQUIRED) { if (!clean[f]) return Promise.reject(new Error("「" + EDIT_REQUIRED[f] + "」が空です。")); }
+    for (var f in EDIT_REQUIRED) { if (!clean[f]) return Promise.reject(new Error("「" + EDIT_REQUIRED[f] + "」を入れてください。")); }
     var newKey = clean.english.toLowerCase();
     return updateSharedWord(oldKey, function (w, remote, idx) {
       if (newKey !== oldKey) {
         for (var i = 0; i < remote.length; i++) {
-          if (i !== idx && wkey(remote[i]) === newKey) throw new Error("英語が同じ単語がすでにあります" + (remote[i].hidden ? "（外した単語の中）" : "") + "。");
+          if (i !== idx && wkey(remote[i]) === newKey) throw new Error(remote[i].hidden ? "同じ英語の単語が「外した単語」にあります。そちらを戻してください。" : "同じ英語の単語がもうあります。");
         }
       }
       var n = {}; Object.keys(w).forEach(function (k) { n[k] = w[k]; });   // 知らない項目（hidden など）はそのまま残す
       EDIT_FIELDS.forEach(function (k) { if (clean[k]) n[k] = clean[k]; else delete n[k]; });
       return n;
-    }).then(function (w) {
+    }, "保存できません").then(function (w) {
       // 英語を直したときは、これまでの記録を新しい見出しにも写す（元の記録は消さない）
       if (newKey !== oldKey) {
         var pw = state.stats.perWord || (state.stats.perWord = {});
@@ -2110,10 +2114,10 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   var ICON_RESTORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8v5h5"/><path d="M4.5 13a8 8 0 1 0 2.3-6.2L4 9"/></svg>';
   function wordActionsHtml(w, k) {
     var key = ' data-key="' + escapeHtml(k) + '"';
-    if (w.hidden) return '<div class="word-actions"><button class="mini-btn" data-action="unhide-word"' + key + '>' + ICON_RESTORE + '一覧に戻す</button></div>';
+    if (w.hidden) return '<div class="word-actions"><button class="mini-btn" data-action="unhide-word"' + key + '>' + ICON_RESTORE + 'この単語を戻す</button></div>';
     return '<div class="word-actions">' +
       '<button class="mini-btn" data-action="edit-word"' + key + '>' + ICON_EDIT + '編集</button>' +
-      '<button class="mini-btn quiet" data-action="hide-word"' + key + '>' + ICON_HIDE + '一覧から外す</button>' +
+      '<button class="mini-btn quiet" data-action="hide-word"' + key + '>' + ICON_HIDE + '単語を外す</button>' +
       '</div>';
   }
   function wordCardHtml(w) {
@@ -2161,9 +2165,9 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     if (state.list.showHidden) {
       return '<div class="view list-view">' +
         '<div class="hidden-head">' +
-        '<button class="back-link" data-action="toggle-hidden-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>一覧に戻る</button>' +
+        '<button class="back-link" data-action="toggle-hidden-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>単語一覧へ</button>' +
         '<h2>外した単語</h2>' +
-        '<p class="hint">ここの単語は、一覧にもクイズにも出ません。押して開き「一覧に戻す」で、いつでも戻せます（これまでの記録も残っています）。</p>' +
+        '<p class="hint">一覧にもクイズにも出ない単語です。開いて「この単語を戻す」を押すと、記録ごと元に戻ります。</p>' +
         '</div>' +
         '<div class="list-foot"><div class="count-text" id="list-count"></div></div>' +
         '<div id="list-results"></div>' +
@@ -2602,7 +2606,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     setWordHidden(key, true).then(function () {
       if (state.list.open === key) state.list.open = "";
       if (state.view === "list") updateListResults();
-      showToast("「" + w.english + "」を一覧とクイズから外しました", { undoKey: key });
+      showToast("「" + w.english + "」を外しました（クイズにも出ません）", { undoKey: key });
     }, function (e) { showToast(e.message, { error: true }); });
   }
   function unhideWord(key, fromUndo) {
@@ -2632,8 +2636,15 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   }
   if (window.visualViewport) { window.visualViewport.addEventListener("resize", fitEditSheet); window.visualViewport.addEventListener("scroll", fitEditSheet); }
   function cancelEdit() {
-    if (editValues() !== editInitial && !window.confirm("直した内容を捨てますか？")) return;
-    closeEditSheet();
+    if (editValues() === editInitial) { closeEditSheet(); return; }
+    askDiscard(true);
+  }
+  // 直した内容があるときは、下のボタンを「捨ててやめる／編集を続ける」に入れ替えて聞く
+  function askDiscard(on) {
+    var a = document.getElementById("edit-main-buttons"), b = document.getElementById("edit-discard-buttons"), msg = document.getElementById("edit-msg");
+    if (!a || !b) return;
+    a.hidden = on; b.hidden = !on;
+    msg.textContent = on ? "直した内容は、まだ保存されていません。" : ""; msg.className = "edit-msg" + (on ? " busy" : "");
   }
   function editFieldHtml(name, label, value, rows, extra) {
     var v = escapeHtml(value || "");
@@ -2645,6 +2656,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   function openEditSheet(key) {
     var w = findWord(key); if (!w) return;
     editKey = key;
+    var toastEl = document.getElementById("toast"); if (toastEl) toastEl.hidden = true;   // 前の知らせが下のボタンに重ならないように
     var el = document.getElementById("edit-sheet");
     if (!el) { el = document.createElement("div"); el.id = "edit-sheet"; el.className = "edit-sheet"; document.body.appendChild(el); }
     var hasExtra = !!(w.etymology || w.nuance || w.related);
@@ -2652,19 +2664,23 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       '<h2>単語を編集</h2>' +
       editFieldHtml("english", "英語", w.english, 0, ' spellcheck="false" autocorrect="off"') +
       editFieldHtml("japanese", "意味", w.japanese, 2) +
-      editFieldHtml("pos", "品詞（空でもよい）", w.pos, 0, ' list="pos-options"') +
+      editFieldHtml("pos", "品詞（なくてもよい）", w.pos, 0, ' list="pos-options"') +
       '<datalist id="pos-options">' + POS_ORDER.map(function (p) { return '<option value="' + p + '">'; }).join("") + '</datalist>' +
       editFieldHtml("example", "例文", w.example, 3, ' spellcheck="false" autocapitalize="sentences"') +
       editFieldHtml("exampleJa", "例文の訳", w.exampleJa, 2) +
-      '<details class="edit-more"' + (hasExtra ? ' open' : '') + '><summary>語源・ニュアンス・関連表現（空でもよい）</summary>' +
+      '<details class="edit-more"' + (hasExtra ? ' open' : '') + '><summary>語源・ニュアンス・関連表現（なくてもよい）</summary>' +
       editFieldHtml("etymology", "語源", w.etymology, 2) +
       editFieldHtml("nuance", "ニュアンス", w.nuance, 2) +
       editFieldHtml("related", "関連表現", w.related, 2) +
       '</details>' +
       '<div class="edit-foot"><div class="edit-msg" id="edit-msg" role="status"></div>' +
-      '<div class="edit-buttons">' +
+      '<div class="edit-buttons" id="edit-main-buttons">' +
       '<button type="button" class="btn btn-outline" data-action="edit-cancel">やめる</button>' +
       '<button type="button" class="btn btn-primary" data-action="edit-save">保存する</button>' +
+      '</div>' +
+      '<div class="edit-buttons edit-discard" id="edit-discard-buttons" hidden>' +
+      '<button type="button" class="btn btn-outline" data-action="edit-discard">捨ててやめる</button>' +
+      '<button type="button" class="btn btn-primary" data-action="edit-keep">編集を続ける</button>' +
       '</div></div></form>';
     el.hidden = false;
     el.scrollTop = 0;
@@ -3039,6 +3055,8 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       case "toggle-word": state.list.open = state.list.open === target.dataset.key ? "" : target.dataset.key; document.getElementById("app").dataset.motion = "unfold"; updateListResults(); return;
       case "edit-word": openEditSheet(target.dataset.key); return;
       case "edit-cancel": cancelEdit(); return;
+      case "edit-discard": closeEditSheet(); return;
+      case "edit-keep": askDiscard(false); return;
       case "edit-save": submitEdit(); return;
       case "hide-word": hideWord(target.dataset.key); return;
       case "unhide-word": case "undo-hide": unhideWord(target.dataset.key); if (action === "undo-hide") { var te = document.getElementById("toast"); if (te) te.hidden = true; } return;
