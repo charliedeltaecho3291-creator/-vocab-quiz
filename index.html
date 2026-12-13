@@ -1651,13 +1651,17 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     document.addEventListener(t, function () { if (!advHold) return; advHold = false; if (state.view === "quiz") scheduleAutoAdvance(); });
   });
 
+  // 並べ替えの答え合わせ：画面では文頭の大文字と文末の句点を隠しているので、
+  // 見た目が同じ単語（The と the、it と it. など）は、どちらを置いても同じとみなす
+  function arrangeWordKey(text) { return text.toLowerCase().replace(/[.!?]+$/, ""); }
+  function sameArrangeWord(a, b) { return a === b || arrangeWordKey(a) === arrangeWordKey(b); }
+
   function submitArrange() {
     var q = state.quiz;
     if (q.answered) return;
     q.answered = true;
-    var answerText = q.arrangeSelected.map(function (id) { return q.arrangeTokens[id].text; }).join(" ");
-    var correctText = q.arrangeTokens.map(function (t) { return t.text; }).join(" ");
-    q.isCorrect = answerText === correctText;
+    q.isCorrect = q.arrangeSelected.length === q.arrangeTokens.length &&
+      q.arrangeSelected.every(function (id, pos) { return sameArrangeWord(q.arrangeTokens[id].text, q.arrangeTokens[pos].text); });
     q.gaveUp = false;
     noteResult(q.isCorrect);
   }
@@ -2021,7 +2025,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     if (!q.isCorrect && !q.gaveUp) {
       // 印は「最初にずれた所」だけに付ける
       var firstWrong = -1;
-      q.arrangeSelected.forEach(function (id, pos) { if (firstWrong < 0 && q.arrangeTokens[id].text !== q.arrangeTokens[pos].text) firstWrong = pos; });
+      q.arrangeSelected.forEach(function (id, pos) { if (firstWrong < 0 && !sameArrangeWord(q.arrangeTokens[id].text, q.arrangeTokens[pos].text)) firstWrong = pos; });
       yours = '<div class="arrange-yours"><div class="label">あなたの答え（' + (firstWrong + 1) + '語目からずれています）</div><div class="toks">' +
         q.arrangeSelected.map(function (id, pos) {
           var wrong = pos === firstWrong;
