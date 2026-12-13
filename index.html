@@ -659,6 +659,50 @@
   html[data-nav="fab"] .nav-btn > span:not(.nav-icon):not(.nav-badge):not(.spark) { background: #ffffff; color: #0a0a0a; padding: 6px 10px; border-radius: 8px; line-height: 1.2; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
   html[data-nav="fab"] .nav-sheet { align-items: center; }
 
+  /* 一覧：編集・外す・戻す（2026-12-13） */
+  .word-actions { display: flex; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+  .mini-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .12s ease-out, transform .12s ease-out; }
+  .mini-btn:active { background: var(--color-wash); transform: scale(0.97); }
+  .word-actions { align-items: center; justify-content: space-between; }
+  .word-actions .mini-btn { flex: 0 0 auto; min-width: 46%; }
+  .mini-btn.quiet { min-width: 0; border-color: transparent; padding: 8px 6px; font-size: 13px; font-weight: 500; color: var(--color-text-muted); }
+  .word-actions .mini-btn.quiet { min-width: 0; }
+  .word-actions .mini-btn:only-child { flex: 1; }
+  .mini-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .list-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+  .list-foot .count-text { margin-left: auto; }
+  .hidden-link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 4px 12px 4px 14px; margin-left: -4px; border-radius: 999px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text-muted); font-size: 13px; cursor: pointer; }
+  .hidden-link:active { background: var(--color-wash); }
+  .hidden-link svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .hidden-head { display: flex; flex-direction: column; gap: 6px; }
+  .hidden-head h2 { margin: 0; }
+  .back-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 6px 16px 6px 10px; border-radius: 999px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .back-link:active { background: var(--color-wash); }
+  .back-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .toast { position: fixed; z-index: 30; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-radius: 14px; background: #f2f2f2; color: #0a0a0a; font-size: 14px; font-weight: 600; line-height: 1.4; box-shadow: 0 10px 30px rgba(0,0,0,.6); animation: enter-fade .16s ease-out both; }
+  .toast[hidden] { display: none; }
+  .toast.error { background: #3a1d1f; color: #ffd9d9; border: 1px solid #7a3338; }
+  .toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
+  .toast-btn { flex: none; min-height: 40px; padding: 6px 14px; border-radius: 10px; border: none; background: #0a0a0a; color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .edit-sheet { position: fixed; top: 0; left: 0; right: 0; height: 100%; z-index: 25; display: flex; align-items: flex-start; justify-content: center; background: rgba(0,0,0,.65); padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .edit-sheet[hidden] { display: none; }
+  .edit-card { width: 100%; max-width: 560px; background: #1a1c21; border: 1px solid #33363d; border-radius: 20px; padding: 18px 16px 0; box-shadow: 0 20px 50px rgba(0,0,0,.5); animation: enter-fade .16s ease-out both; }
+  .edit-card h2 { margin: 0 0 12px; }
+  .edit-field { display: block; margin-bottom: 12px; }
+  .edit-field > span { display: block; font-size: 13px; font-weight: 600; color: var(--color-text-muted); margin-bottom: 4px; }
+  .edit-field textarea { overflow: hidden; }
+  .edit-field input, .edit-field textarea { display: block; width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--color-border); background: #101216; color: var(--color-text); font-size: 16px; line-height: 1.5; resize: none; }
+  .edit-field input:focus, .edit-field textarea:focus { outline: none; border-color: #8a8f99; }
+  .edit-more { margin: 4px 0 12px; }
+  .edit-more summary { min-height: 40px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--color-text-muted); cursor: pointer; }
+  .edit-foot { position: sticky; bottom: 0; z-index: 1; margin: 0 -16px; padding: 10px 16px 16px; background: #1a1c21; border-top: 1px solid #33363d; border-radius: 0 0 20px 20px; }
+  .edit-msg { font-size: 14px; color: var(--color-error); }
+  .edit-msg:not(:empty) { margin-bottom: 8px; }
+  .edit-msg.busy { color: var(--color-text-muted); }
+  .edit-buttons { display: flex; gap: 10px; }
+  .edit-buttons .btn { margin-top: 0; }
+  .edit-buttons .btn-outline { flex: 0 0 38%; }
+
   /* 端末の「視差効果を減らす」がオンのときは、動きを全部止める */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -701,7 +745,8 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
 
   var state = {
     view: "quiz",
-    words: [],
+    words: [],      // 一覧・クイズに出す単語（外した単語を除く）
+    allWords: [],   // 共有リストの全部（外した単語＝hidden: true も入る）。書き込み・控え・書き出しはこちら
     stats: { perWord: {} },
     sessions: {},
     parked: {},
@@ -723,7 +768,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       arrangeOrder: [],
       arrangeSelected: []
     },
-    list: { query: "", sort: "default", posFilter: "", letterFilter: "", limit: 50, open: "" }
+    list: { query: "", sort: "default", posFilter: "", letterFilter: "", limit: 50, open: "", showHidden: false }
   };
 
   function escapeHtml(str) {
@@ -747,6 +792,12 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   }
 
   function wkey(w) { return String(w.english || "").trim().toLowerCase(); }
+  // 外した単語（hidden: true）は共有リストに残したまま、一覧・クイズ・統計には出さない（2026-12-13）
+  function setWords(all) {
+    state.allWords = all;
+    state.words = all.filter(function (w) { return !w.hidden; });
+  }
+  function hiddenWords() { return state.allWords.filter(function (w) { return !!w.hidden; }); }
 
   // 例文の中の見出し語を太字にする（「A / B」や「(rents)」の補足も考える。見つからなければ語幹で探す）
   function highlightExample(example, english) {
@@ -903,6 +954,122 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   window.addEventListener("online", function () { updateSyncBadge(); flushPending(); });
   window.addEventListener("offline", updateSyncBadge);
 
+  // ---- 単語の編集・一覧から外す・戻す（2026-12-13）----
+  // 共有リストの1語だけを書き換える。サーバーの今のリストを読み、その単語の位置だけ入れ替えて書く（transaction）。
+  // 単語の数は変わらない（Firestore のルール「単語数が減る書き込みは通らない」のまま使える）。
+  // サーバーの答えの前・電波がないときは送らない
+  var wordOpBusy = false;
+  function updateSharedWord(oldKey, change) {
+    if (wordOpBusy) return Promise.reject(new Error("前の保存がまだ終わっていません。少し待ってください。"));
+    if (!navigator.onLine) return Promise.reject(new Error("電波がないので保存できません。電波のある所で、もう一度押してください。"));
+    if (!remoteWordsReady) return Promise.reject(new Error("まだ共有データを受け取っていません。数秒待ってから、もう一度押してください。"));
+    wordOpBusy = true;
+    return runTransaction(db, function (tx) {
+      return tx.get(wordsDocRef).then(function (snap) {
+        if (!snap.exists() || !Array.isArray(snap.data().words)) throw new Error("共有データの形が想定と違います");
+        var remote = snap.data().words, idx = -1;
+        for (var i = 0; i < remote.length; i++) { if (wkey(remote[i]) === oldKey) { idx = i; break; } }
+        if (idx < 0) throw new Error("この単語はまだ共有データにありません（同期待ちかもしれません）。少し待ってから、もう一度押してください。");
+        var next = change(remote[idx], remote, idx);
+        var out = remote.slice(); out[idx] = next;
+        if (out.length !== remote.length) throw new Error("単語の数が変わるので止めました");
+        tx.set(wordsDocRef, { words: out });
+        return next;
+      });
+    }).then(function (w) { wordOpBusy = false; return w; }, function (e) { wordOpBusy = false; throw e; });
+  }
+  function setWordHidden(key, hidden) {
+    return updateSharedWord(key, function (w) {
+      var n = {}; Object.keys(w).forEach(function (k) { if (k !== "hidden") n[k] = w[k]; });
+      if (hidden) n.hidden = true;
+      return n;
+    });
+  }
+  var EDIT_FIELDS = ["english", "japanese", "pos", "example", "exampleJa", "etymology", "nuance", "related"];
+  var EDIT_REQUIRED = { english: "英語", japanese: "意味", example: "例文", exampleJa: "例文の訳" };
+  function saveWordEdit(oldKey, values) {
+    var clean = {};
+    EDIT_FIELDS.forEach(function (f) { clean[f] = String(values[f] || "").trim(); });
+    for (var f in EDIT_REQUIRED) { if (!clean[f]) return Promise.reject(new Error("「" + EDIT_REQUIRED[f] + "」が空です。")); }
+    var newKey = clean.english.toLowerCase();
+    return updateSharedWord(oldKey, function (w, remote, idx) {
+      if (newKey !== oldKey) {
+        for (var i = 0; i < remote.length; i++) {
+          if (i !== idx && wkey(remote[i]) === newKey) throw new Error("英語が同じ単語がすでにあります" + (remote[i].hidden ? "（外した単語の中）" : "") + "。");
+        }
+      }
+      var n = {}; Object.keys(w).forEach(function (k) { n[k] = w[k]; });   // 知らない項目（hidden など）はそのまま残す
+      EDIT_FIELDS.forEach(function (k) { if (clean[k]) n[k] = clean[k]; else delete n[k]; });
+      return n;
+    }).then(function (w) {
+      // 英語を直したときは、これまでの記録を新しい見出しにも写す（元の記録は消さない）
+      if (newKey !== oldKey) {
+        var pw = state.stats.perWord || (state.stats.perWord = {});
+        if (pw[oldKey] && !pw[newKey]) {
+          var copy = JSON.parse(JSON.stringify(pw[oldKey]));
+          pw[newKey] = copy;
+          cacheStatsLocally(state.stats);
+          var delta = { perWord: {} }; delta.perWord[newKey] = JSON.parse(JSON.stringify(copy));
+          setDoc(statsDocRef, delta, { merge: true }).catch(function (e) { console.error("Failed to copy stats:", e); });
+        }
+        if (state.list.open === oldKey) state.list.open = newKey;
+      }
+      return w;
+    });
+  }
+
+  // 単語が外された・直されたあと、途中のクイズ（全モード）から、もう出せない単語を抜き、直した単語は新しい内容に差し替える。
+  // 変わったところがあれば true
+  function reconcileSessions() {
+    var changed = false;
+    var vis = {}; state.words.forEach(function (w) { vis[wkey(w)] = w; });
+    function same(a, b) { return a === b || JSON.stringify(a) === JSON.stringify(b); }
+    function fix(q) {
+      if (!q) return;
+      var pool = {}; quizPool(q.mode).forEach(function (w) { pool[wkey(w)] = w; });
+      var queue = [];
+      q.queue.forEach(function (w) {
+        var n = pool[wkey(w)];
+        if (!n) { changed = true; return; }
+        if (!same(n, w)) changed = true; else n = w;
+        queue.push(n);
+      });
+      var lost = {}; q.queue.forEach(function (w) { if (!pool[wkey(w)]) lost[wkey(w)] = true; });
+      q.queue = queue;
+      var choices = [];
+      (q.choices || []).forEach(function (w) { var n = vis[wkey(w)]; if (!n) { changed = true; return; } choices.push(same(n, w) ? w : n); });
+      var cur = q.current;
+      if (cur) {
+        var k = wkey(cur), nc = pool[k];
+        if (!nc) {
+          changed = true;
+          if (!(q.answered && q.isCorrect)) lost[k] = true;
+          if (q === state.quiz) { clearTimeout(advTimer); advTimer = null; advTag = ""; fillSwap = null; if (lastAnswer && lastAnswer.q === q) lastAnswer = null; }
+          q.totalUnique = Math.max(q.masteredCount, q.totalUnique - Object.keys(lost).length);
+          q.choices = choices;
+          advanceQuestionFor(q);
+          return;
+        }
+        if (!same(nc, cur)) {
+          changed = true;
+          if (lastAnswer && lastAnswer.word === cur) lastAnswer.word = nc;
+          q.current = nc;
+          if (q.mode === "arrange" && nc.example !== cur.example) {
+            q.arrangeTokens = tokenizeExample(nc.example); q.arrangeOrder = shuffleTokenOrder(q.arrangeTokens); q.arrangeSelected = [];
+            q.answered = false; q.isCorrect = null; q.gaveUp = false;
+          }
+          for (var i = 0; i < choices.length; i++) { if (wkey(choices[i]) === k) choices[i] = nc; }
+        }
+        if ((q.mode === "choice" || q.mode === "fill") && !q.answered && (choices.length < 4 && choices.length < Math.min(4, state.words.length))) choices = buildChoices(q.current);
+      }
+      q.choices = choices;
+      q.totalUnique = Math.max(q.masteredCount, q.totalUnique - Object.keys(lost).length);
+    }
+    MODES.forEach(function (m) { fix(state.sessions[m]); fix(state.parked[m]); });
+    if (changed) saveSessions();
+    return changed;
+  }
+
   // ---- Cloud sync (Firestore) ----
   // Words live in a single shared document so any device sees the same list.
   // localStorage is kept only as an instant-paint / offline cache.
@@ -919,10 +1086,13 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         savePending([]);  // サーバーに全部届いたのを確かめてから消す
       }
     }
-    state.words = words;
+    setWords(words);
     cacheWordsLocally(words);
+    var sessionsChanged = reconcileSessions();
     if (state.view === "list") {
       updateListResults();
+    } else if (sessionsChanged && state.view === "quiz") {
+      render();
     } else if (state.view === "quiz" && (!state.quiz.current && !state.quiz.finished || state.quiz.totalUnique === 0)) {
       startQuizSession();
       render();
@@ -1165,6 +1335,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       if (typeof item.etymology === "string" && item.etymology.trim() !== "") word.etymology = item.etymology.trim();
       if (typeof item.nuance === "string" && item.nuance.trim() !== "") word.nuance = item.nuance.trim();
       if (typeof item.related === "string" && item.related.trim() !== "") word.related = item.related.trim();
+      if (item.hidden === true) word.hidden = true;   // 外した単語の印（書き出したファイルから復元しても、外したまま）
       return word;
     });
     return { valid: true, words: words };
@@ -1934,6 +2105,17 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   }
 
   // 一覧のカードは英語と意味の1行。押すと例文などが開く
+  var ICON_EDIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+  var ICON_HIDE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4.5 4.5l15 15"/></svg>';
+  var ICON_RESTORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8v5h5"/><path d="M4.5 13a8 8 0 1 0 2.3-6.2L4 9"/></svg>';
+  function wordActionsHtml(w, k) {
+    var key = ' data-key="' + escapeHtml(k) + '"';
+    if (w.hidden) return '<div class="word-actions"><button class="mini-btn" data-action="unhide-word"' + key + '>' + ICON_RESTORE + '一覧に戻す</button></div>';
+    return '<div class="word-actions">' +
+      '<button class="mini-btn" data-action="edit-word"' + key + '>' + ICON_EDIT + '編集</button>' +
+      '<button class="mini-btn quiet" data-action="hide-word"' + key + '>' + ICON_HIDE + '一覧から外す</button>' +
+      '</div>';
+  }
   function wordCardHtml(w) {
     var k = wkey(w), open = state.list.open === k;
     return '<div class="word-card">' +
@@ -1945,7 +2127,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         '<button class="speak-btn"' + speakAttr(speakText(w.english)) + '>' + ICON_SPEAK + '発音を聞く</button>' +
         '<div class="example-text"' + speakAttr(w.example) + '>' + highlightExample(w.example, w.english) + '</div>' +
         '<div class="example-ja-text">' + escapeHtml(w.exampleJa) + '</div>' +
-        extraDetailsHtml(w) + '</div>' : '') +
+        extraDetailsHtml(w) + wordActionsHtml(w, k) + '</div>' : '') +
       '</div>';
   }
 
@@ -1976,6 +2158,17 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         '</div>';
     }
 
+    if (state.list.showHidden) {
+      return '<div class="view list-view">' +
+        '<div class="hidden-head">' +
+        '<button class="back-link" data-action="toggle-hidden-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>一覧に戻る</button>' +
+        '<h2>外した単語</h2>' +
+        '<p class="hint">ここの単語は、一覧にもクイズにも出ません。押して開き「一覧に戻す」で、いつでも戻せます（これまでの記録も残っています）。</p>' +
+        '</div>' +
+        '<div class="list-foot"><div class="count-text" id="list-count"></div></div>' +
+        '<div id="list-results"></div>' +
+        '</div>';
+    }
     return '<div class="view list-view">' +
       '<div class="search-bar"><input id="search-input" type="search" inputmode="search" placeholder="キーワードで検索" value="' + escapeHtml(state.list.query) + '"></div>' +
       '<div class="mode-toggle">' +
@@ -1985,12 +2178,23 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       '</div>' +
       chipsHtml +
       letterChipsHtml +
-      '<div class="count-text" id="list-count"></div>' +
+      '<div class="list-foot"><span id="hidden-link"></span><div class="count-text" id="list-count"></div></div>' +
       '<div id="list-results"></div>' +
       '</div>';
   }
 
   function updateListResults() {
+    if (state.list.showHidden) {
+      var hid = hiddenWords().slice().reverse();
+      var cEl = document.getElementById("list-count"), rEl = document.getElementById("list-results");
+      if (!cEl || !rEl) return;
+      cEl.textContent = "全" + hid.length + "件";
+      rEl.innerHTML = hid.length ? hid.slice(0, state.list.limit).map(wordCardHtml).join("") + moreButtonHtml(hid.length - state.list.limit)
+        : '<p class="empty-msg">外した単語はありません。</p>';
+      return;
+    }
+    var linkEl = document.getElementById("hidden-link"), hiddenN = hiddenWords().length;
+    if (linkEl) linkEl.innerHTML = hiddenN ? '<button class="hidden-link" data-action="toggle-hidden-list">外した単語 ' + hiddenN + '件<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>' : '';
     var query = state.list.query.trim().toLowerCase();
     var posFilter = state.list.sort === "pos" ? state.list.posFilter : "";
     var letterFilter = state.list.sort === "alpha" ? state.list.letterFilter : "";
@@ -2033,7 +2237,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
 
   function attachListView() {
     var input = document.getElementById("search-input");
-    if (!input) return;
+    if (!input) { updateListResults(); return; }   // 「外した単語」の画面には検索欄がない
     input.addEventListener("input", function (e) {
       state.list.query = e.target.value;
       state.list.limit = 50;
@@ -2204,17 +2408,19 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       return;
     }
     var existing = {};
-    state.words.forEach(function (w) { existing[w.english.trim().toLowerCase()] = true; });
-    var added = 0, skipped = 0, newWords = [];
+    state.allWords.forEach(function (w) { existing[w.english.trim().toLowerCase()] = w.hidden ? 2 : 1; });
+    var added = 0, skipped = 0, skippedHidden = 0, newWords = [];
     validation.words.forEach(function (w) {
       var key = w.english.trim().toLowerCase();
-      if (existing[key]) { skipped++; return; }
-      existing[key] = true;
+      delete w.hidden;
+      if (existing[key]) { skipped++; if (existing[key] === 2) skippedHidden++; return; }
+      existing[key] = 1;
+      state.allWords.push(w);
       state.words.push(w);
       newWords.push(w);
       added++;
     });
-    var skipNote = skipped > 0 ? "（" + skipped + "件は同じ単語があるので飛ばしました）" : "";
+    var skipNote = skipped > 0 ? "（" + skipped + "件は同じ単語があるので飛ばしました" + (skippedHidden ? "。うち" + skippedHidden + "件は「外した単語」にあります。一覧の「外した単語」から戻せます" : "") + "）" : "";
     if (!added) {
       msgEl.textContent = "新しい単語はありませんでした" + skipNote + "。";
       msgEl.className = "message";
@@ -2223,7 +2429,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     }
     // 先に「同期待ち」として端末に残す（電波がないまま閉じても消えない）
     savePending(loadPending().concat(newWords));
-    cacheWordsLocally(state.words);
+    cacheWordsLocally(state.allWords);
     textarea.value = "";
     syncImportButton();
     // 共有データを受け取る前・電波がないときは送らない（端末の控えで共有リストを上書きしないため）。あとで自動で足す
@@ -2253,7 +2459,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   }
 
   function handleExportWords() {
-    var dataStr = JSON.stringify(state.words, null, 2);
+    var dataStr = JSON.stringify(state.allWords, null, 2);
     var blob = new Blob([dataStr], { type: "application/json" });
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
@@ -2267,7 +2473,8 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     var msgEl = document.getElementById("restore-message");
-    msgEl.textContent = "エクスポートしました（" + state.words.length + "件）。";
+    var hid = hiddenWords().length;
+    msgEl.textContent = "エクスポートしました（" + state.allWords.length + "件" + (hid ? "。外した単語" + hid + "件を含みます" : "") + "）。";
     msgEl.className = "message success";
   }
 
@@ -2279,9 +2486,9 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       if (msgEl) { msgEl.textContent = "まだ共有データを受け取っていないので、元に戻すのを止めました。電波のある所で数秒待ってから、もう一度押してください。"; msgEl.className = "message error"; }
       return;
     }
-    state.words = prev;
+    setWords(prev);
     resetAllSessions();
-    pushWordsUpdate(state.words, function () {
+    pushWordsUpdate(state.allWords, function () {
       try { localStorage.removeItem("vocabQuizBeforeRestore_v1"); } catch (e) {}
       if (msgEl) { msgEl.textContent = "元の" + prev.length + "件に戻しました。"; msgEl.className = "message success"; }
     }, function (err) {
@@ -2340,7 +2547,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         return;
       }
       var confirmed = window.confirm(
-        "現在の" + state.words.length + "件のデータを、読み込んだ" + validation.words.length + "件のデータで置き換えます。よろしいですか？"
+        "現在の" + state.allWords.length + "件のデータを、読み込んだ" + validation.words.length + "件のデータで置き換えます。よろしいですか？"
       );
       if (!confirmed) {
         msgEl.textContent = "復元をキャンセルしました。";
@@ -2348,8 +2555,8 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         return;
       }
       var canUndo = false;
-      try { localStorage.setItem("vocabQuizBeforeRestore_v1", JSON.stringify(state.words)); canUndo = true; } catch (err0) {}
-      state.words = validation.words;
+      try { localStorage.setItem("vocabQuizBeforeRestore_v1", JSON.stringify(state.allWords)); canUndo = true; } catch (err0) {}
+      setWords(validation.words);
       resetAllSessions();
       msgEl.textContent = "同期中...";
       msgEl.className = "message";
@@ -2360,7 +2567,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         msgEl.innerHTML = escapeHtml("この端末では" + validation.words.length + "件で復元しました。同期は電波が安定してから自動で続きます。") + undoBtn;
         msgEl.className = "message success";
       }, 6000);
-      pushWordsUpdate(state.words, function () {
+      pushWordsUpdate(state.allWords, function () {
         restored = true; clearTimeout(restoreTimer);
         msgEl.innerHTML = escapeHtml(validation.words.length + "件のデータで復元しました。他の端末にも反映されます。") +
           (canUndo ? '<button class="btn btn-outline" data-action="undo-restore">復元を取り消して元に戻す</button>' : '');
@@ -2373,6 +2580,123 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       e.target.value = "";
     };
     reader.readAsText(file);
+  }
+
+  // ---- お知らせ（下に数秒出る）・編集の入力欄：#app の外に置く（画面を描き直しても消えない）----
+  var toastTimer = null;
+  function showToast(text, opts) {
+    opts = opts || {};
+    var el = document.getElementById("toast");
+    if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    el.className = "toast" + (opts.error ? " error" : "");
+    el.innerHTML = '<div class="toast-text">' + escapeHtml(text) + '</div>' +
+      (opts.undoKey ? '<button class="toast-btn" data-action="undo-hide" data-key="' + escapeHtml(opts.undoKey) + '">元に戻す</button>' : '');
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, opts.ms || (opts.undoKey ? 7000 : opts.error ? 6000 : 2500));
+  }
+  function findWord(key) { for (var i = 0; i < state.allWords.length; i++) { if (wkey(state.allWords[i]) === key) return state.allWords[i]; } return null; }
+
+  function hideWord(key) {
+    var w = findWord(key); if (!w) return;
+    setWordHidden(key, true).then(function () {
+      if (state.list.open === key) state.list.open = "";
+      if (state.view === "list") updateListResults();
+      showToast("「" + w.english + "」を一覧とクイズから外しました", { undoKey: key });
+    }, function (e) { showToast(e.message, { error: true }); });
+  }
+  function unhideWord(key, fromUndo) {
+    var w = findWord(key); if (!w) return;
+    setWordHidden(key, false).then(function () {
+      if (state.list.open === key && state.list.showHidden) state.list.open = "";
+      if (state.view === "list") updateListResults();
+      showToast("「" + w.english + "」を一覧に戻しました");
+    }, function (e) { showToast(e.message, { error: true }); });
+  }
+
+  // 入力欄は、文の長さに合わせて伸ばす（欄の中でスクロールさせない）
+  function growTextarea(ta) { ta.style.height = "auto"; ta.style.height = (ta.scrollHeight + 2) + "px"; }
+  document.addEventListener("input", function (e) { if (e.target && e.target.tagName === "TEXTAREA" && e.target.closest("#edit-sheet")) growTextarea(e.target); });
+  document.addEventListener("toggle", function (e) { if (e.target && e.target.classList && e.target.classList.contains("edit-more") && e.target.open) { var t = e.target.querySelectorAll("textarea"); for (var i = 0; i < t.length; i++) growTextarea(t[i]); } }, true);
+  var editKey = null, editInitial = "";
+  function editValues() {
+    var form = document.getElementById("edit-form"); if (!form) return "";
+    return JSON.stringify(EDIT_FIELDS.map(function (f) { return form.elements[f].value; }));
+  }
+  // キーボードが出ている間は、入力欄の枠を「見えている範囲」に合わせる（下に貼り付けた「保存する」がキーボードに隠れないように）
+  function fitEditSheet() {
+    var el = document.getElementById("edit-sheet"), vv = window.visualViewport;
+    if (!el || el.hidden || !vv) return;
+    el.style.top = vv.offsetTop + "px";
+    el.style.height = vv.height + "px";
+  }
+  if (window.visualViewport) { window.visualViewport.addEventListener("resize", fitEditSheet); window.visualViewport.addEventListener("scroll", fitEditSheet); }
+  function cancelEdit() {
+    if (editValues() !== editInitial && !window.confirm("直した内容を捨てますか？")) return;
+    closeEditSheet();
+  }
+  function editFieldHtml(name, label, value, rows, extra) {
+    var v = escapeHtml(value || "");
+    return '<label class="edit-field"><span>' + label + '</span>' +
+      (rows ? '<textarea name="' + name + '" rows="' + rows + '"' + (extra || '') + '>' + v + '</textarea>'
+            : '<input type="text" name="' + name + '" value="' + v + '" autocomplete="off" autocapitalize="off"' + (extra || '') + '>') +
+      '</label>';
+  }
+  function openEditSheet(key) {
+    var w = findWord(key); if (!w) return;
+    editKey = key;
+    var el = document.getElementById("edit-sheet");
+    if (!el) { el = document.createElement("div"); el.id = "edit-sheet"; el.className = "edit-sheet"; document.body.appendChild(el); }
+    var hasExtra = !!(w.etymology || w.nuance || w.related);
+    el.innerHTML = '<form class="edit-card" id="edit-form" autocomplete="off">' +
+      '<h2>単語を編集</h2>' +
+      editFieldHtml("english", "英語", w.english, 0, ' spellcheck="false" autocorrect="off"') +
+      editFieldHtml("japanese", "意味", w.japanese, 2) +
+      editFieldHtml("pos", "品詞（空でもよい）", w.pos, 0, ' list="pos-options"') +
+      '<datalist id="pos-options">' + POS_ORDER.map(function (p) { return '<option value="' + p + '">'; }).join("") + '</datalist>' +
+      editFieldHtml("example", "例文", w.example, 3, ' spellcheck="false" autocapitalize="sentences"') +
+      editFieldHtml("exampleJa", "例文の訳", w.exampleJa, 2) +
+      '<details class="edit-more"' + (hasExtra ? ' open' : '') + '><summary>語源・ニュアンス・関連表現（空でもよい）</summary>' +
+      editFieldHtml("etymology", "語源", w.etymology, 2) +
+      editFieldHtml("nuance", "ニュアンス", w.nuance, 2) +
+      editFieldHtml("related", "関連表現", w.related, 2) +
+      '</details>' +
+      '<div class="edit-foot"><div class="edit-msg" id="edit-msg" role="status"></div>' +
+      '<div class="edit-buttons">' +
+      '<button type="button" class="btn btn-outline" data-action="edit-cancel">やめる</button>' +
+      '<button type="button" class="btn btn-primary" data-action="edit-save">保存する</button>' +
+      '</div></div></form>';
+    el.hidden = false;
+    el.scrollTop = 0;
+    document.documentElement.style.overflow = "hidden";
+    var tas = el.querySelectorAll("textarea");
+    for (var i = 0; i < tas.length; i++) growTextarea(tas[i]);
+    editInitial = editValues();
+    fitEditSheet();
+  }
+  function closeEditSheet() {
+    var el = document.getElementById("edit-sheet");
+    if (el) { el.hidden = true; el.innerHTML = ""; el.style.top = ""; el.style.height = ""; }
+    editKey = null;
+    document.documentElement.style.overflow = "";
+  }
+  function submitEdit() {
+    var form = document.getElementById("edit-form"), msg = document.getElementById("edit-msg");
+    if (!form || editKey === null) return;
+    var values = {};
+    EDIT_FIELDS.forEach(function (f) { values[f] = form.elements[f].value; });
+    var buttons = form.querySelectorAll("button");
+    function lock(on) { for (var i = 0; i < buttons.length; i++) buttons[i].disabled = on; }
+    lock(true);
+    msg.textContent = "保存しています…"; msg.className = "edit-msg busy";
+    saveWordEdit(editKey, values).then(function (w) {
+      closeEditSheet();
+      if (state.view === "list") updateListResults();
+      showToast("「" + w.english + "」を保存しました");
+    }, function (e) {
+      lock(false);
+      msg.textContent = e.message; msg.className = "edit-msg";
+    });
   }
 
   // ---- Router / render ----
@@ -2713,6 +3037,12 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       case "set-list-filter": state.list.posFilter = target.dataset.filter; state.list.limit = 50; render(); return;
       case "set-list-letter": state.list.letterFilter = target.dataset.letter; state.list.limit = 50; render(); return;
       case "toggle-word": state.list.open = state.list.open === target.dataset.key ? "" : target.dataset.key; document.getElementById("app").dataset.motion = "unfold"; updateListResults(); return;
+      case "edit-word": openEditSheet(target.dataset.key); return;
+      case "edit-cancel": cancelEdit(); return;
+      case "edit-save": submitEdit(); return;
+      case "hide-word": hideWord(target.dataset.key); return;
+      case "unhide-word": case "undo-hide": unhideWord(target.dataset.key); if (action === "undo-hide") { var te = document.getElementById("toast"); if (te) te.hidden = true; } return;
+      case "toggle-hidden-list": state.list.showHidden = !state.list.showHidden; state.list.open = ""; state.list.limit = 50; render(); window.scrollTo(0, 0); return;
       case "list-more": state.list.limit += 50; document.getElementById("app").dataset.motion = ""; updateListResults(); return;
       case "resume-parked": resumeParked(); cue("next"); render(); window.scrollTo(0, 0); return;
       case "submit-choice": submitChoice(target.dataset.value); cue("answer"); render(); return;
@@ -2753,7 +3083,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
 
   function init() {
     try {
-      state.words = loadCachedWords() || [];
+      setWords(loadCachedWords() || []);
       state.stats = loadCachedStats() || { perWord: {} };
       seedDailyFromStats(state.stats);
       if (!restoreSessions()) startQuizSession("normal");
