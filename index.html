@@ -842,6 +842,14 @@
   .wkh-row i { font-style: normal; font-size: .78rem; text-align: center; padding: 2px 0; border-radius: 999px; border: 1px solid var(--color-border); }
   .wkh-row i.pass { border-color: var(--color-primary); color: var(--color-primary-dark); }
   .wkh-row em { font-style: normal; font-size: .75rem; text-align: right; }
+  /* 上の題（2026-12-23、案 A）：アイコンと同じ L の印 ＋ 金の LEXI ＋ 細い金の線 */
+  html .app-header { padding-top: calc(env(safe-area-inset-top) + 20px); padding-bottom: 12px; }
+  html .app-header h1.brand { display: inline-flex; align-items: center; gap: 10px; margin: 0; font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 1.5rem; line-height: 1; letter-spacing: .32em; text-transform: uppercase; color: var(--color-primary-dark); }
+  html .app-header h1.brand > span { margin-right: -.32em; }
+  html[data-theme="dark"] .app-header h1.brand > span { background: linear-gradient(160deg, #f3e3c0, #d9bc85 45%, #b08d57); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .brand-mark { width: 20px; height: 22px; fill: var(--color-primary); flex: none; }
+  .brand-rule { display: block; width: 44px; height: 1px; margin: 8px auto 0; background: linear-gradient(90deg, transparent, var(--color-primary), transparent); }
+  @media (max-height: 599px) { html .app-header { padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 4px; } html .app-header h1.brand { font-size: 1.05rem; } .brand-mark { width: 14px; height: 16px; } .brand-rule { display: none; } }
   .md-note { margin: 8px 0 0; font-size: .8rem; color: var(--color-text-muted); }
 </style>
 </head>
@@ -3466,7 +3474,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     app.dataset.motion = motionCue;
     motionCue = "";
     app.innerHTML =
-      '<header class="app-header"><span class="sync-badge" id="sync-badge" role="status">' + escapeHtml(syncBadgeText()) + '</span><h1>Lexi</h1>' + themeButtonHtml() + '</header>' +
+      '<header class="app-header"><span class="sync-badge" id="sync-badge" role="status">' + escapeHtml(syncBadgeText()) + '</span><h1 class="brand"><svg class="brand-mark" viewBox="40 34 104 112" aria-hidden="true"><path d="M52 40h3v100h-3zM52 137h80v3h-80zM63 61h2v70h-2zM72 79h2v52h-2zM81 95h2v36h-2zM90 109h2v22h-2zM99 121h2v10h-2z"/></svg><span>Lexi</span></h1><i class="brand-rule" aria-hidden="true"></i>' + themeButtonHtml() + '</header>' +
       '<main class="app-main">' + viewHtml() + '</main>' +
       navHtml() + railHandleHtml() + fabHtml();
     // 進み具合の棒は、前の長さからなめらかに伸ばす
