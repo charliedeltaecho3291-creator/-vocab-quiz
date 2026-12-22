@@ -772,6 +772,30 @@
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .btn:active, .choice-btn:active, .mode-btn:active, .nav-btn:active, .filter-chip:active, .arrange-token-btn:active, .arrange-slot-btn:active { transform: none !important; }
   }
+  /* 2026-12-23 上の段を1行に（今日の数・進み具合の線・残り）／統計のページの記録 */
+  .topline { display: flex; align-items: center; gap: 10px; padding: 0 2px; font-size: 12.5px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .topline .progress-bar { flex: 1; height: 3px; margin: 0; }
+  .topline .progress-bar span { background: linear-gradient(90deg, #c09d66, #f3e3c0); }
+  .topline b { font-size: 14px; color: var(--color-text); }
+  .topline .tl-rest b, .topline .tl-today.done b { color: var(--color-primary); }
+  .quiz-view > .session-kind { margin-bottom: -6px; }
+  .record-card .rec-h { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+  .record-card .stat-value small { font-size: .8rem; font-weight: 400; color: var(--color-text-muted); }
+  .wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; border-bottom: 1px solid var(--color-border); }
+  .wk-day { display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; padding-bottom: 20px; }
+  .wk-n { height: 14px; font-size: 11px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+  .wk-col { height: 64px; display: flex; align-items: flex-end; }
+  .wk-col i { display: block; width: 3px; border-radius: 2px 2px 0 0; background: #8d7a55; }
+  .wk-d { position: absolute; bottom: 3px; font-size: 11px; color: var(--color-text-muted); }
+  .wk-day.today .wk-col i { background: linear-gradient(0deg, #c09d66, #f3e3c0); }
+  .wk-day.today .wk-n, .wk-day.today .wk-d { color: var(--color-text); font-weight: 700; }
+  .rec-line { margin: 10px 0 0; text-align: center; font-size: .85rem; color: var(--color-text-muted); }
+  .rec-line b { color: var(--color-text); }
+  .cal-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 14px; }
+  .cal-note { font-size: 11px; color: var(--color-text-muted); }
+  .record-card .cal { grid-template-rows: repeat(7, 11px); grid-auto-columns: 11px; gap: 3px; }
+  .record-card .cal i { width: 11px; height: 11px; background: #232e47; }
+  .record-card .cal i.l1 { background: #5d5340; } .record-card .cal i.l2 { background: #a08a5f; } .record-card .cal i.l3 { background: #e6cf9f; }
 </style>
 </head>
 <body>
@@ -1977,7 +2001,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         '</div>';
     }
 
-    var modeToggle = dailyCardHtml() +
+    var modeToggle =
       '<div class="mode-toggle quiz-modes">' +
       MODES.map(function (m) {
         return '<button class="mode-btn ' + (q.mode === m ? "active" : "") + '" data-action="set-mode" data-mode="' + m + '" aria-label="' + MODE_LABEL[m] + '">' + MODE_SHORT[m] + '</button>';
@@ -1999,11 +2023,15 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
 
     var kindLabel = { weak: "苦手な単語の復習", retry: "ミスした単語の復習" }[q.kind];
     var pct = Math.round((q.masteredCount / q.totalUnique) * 100);
-    var sc = srsCounts();
+    // 2026-12-23 上の段は1行だけ：今日の問題数／目標・この回の進み具合の線・残りの語数。くわしい記録は統計のページへ
+    var dd = loadDaily()[dayKey(new Date())] || { count: 0 }, goal = dailyGoal();
     var progressHtml =
-      '<div class="progress-row"><span class="progress-text">' + (kindLabel ? '<span class="session-kind">' + kindLabel + '</span>　' : '') + '残り <b>' + (q.totalUnique - q.masteredCount) + '</b>語</span>' +
-      '<span class="srs-note">復習待ち ' + sc.due + '語 ・ 未学習 ' + sc.fresh + '語</span></div>' +
-      '<div class="progress-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></div>';
+      (kindLabel ? '<div class="session-kind">' + kindLabel + '</div>' : '') +
+      '<div class="topline" role="status" aria-label="今日 ' + dd.count + '問（目標 ' + goal + '問）、この回の残り ' + (q.totalUnique - q.masteredCount) + '語">' +
+      '<span class="tl-today' + (dd.count >= goal ? ' done' : '') + '">今日 <b>' + dd.count + '</b> / ' + goal + '</span>' +
+      '<div class="progress-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
+      '<span class="tl-rest">残り <b>' + (q.totalUnique - q.masteredCount) + '</b></span>' +
+      '</div>';
 
     var w = q.current;
     var questionHtml = "";
@@ -2326,6 +2354,43 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     updateListResults();
   }
 
+  // 2026-12-23 統計のページの記録：今日・この7日間・この30日間・12週のカレンダー・単語の状況（クイズの上の段から移した）
+  function recordHtml() {
+    var d = loadDaily(), now = new Date(), tk = dayKey(now), goal = dailyGoal();
+    function rec(n) { return d[dayKey(dayOffset(now, -n))] || { count: 0, correct: 0 }; }
+    function sum(n) { var a = 0, c = 0, days = 0; for (var i = 0; i < n; i++) { var e = rec(i); a += e.count; c += e.correct || 0; if (e.count) days++; } return { a: a, c: c, days: days, acc: a ? Math.round(c / a * 100) + "%" : "—" }; }
+    var t = rec(0), w = sum(7), m = sum(30), streak = dailyStreak(), sc = srsCounts();
+    var top = Math.max(goal, 1); for (var i = 0; i < 7; i++) top = Math.max(top, rec(i).count);
+    var names = "日月火水木金土", bars = "";
+    for (var j = 6; j >= 0; j--) {
+      var e = rec(j), dt = dayOffset(now, -j);
+      bars += '<div class="wk-day' + (j === 0 ? ' today' : '') + '"><span class="wk-n">' + (e.count || '') + '</span>' +
+        '<div class="wk-col"><i style="height:' + (e.count ? Math.max(4, Math.round(e.count / top * 100)) : 0) + '%"></i></div>' +
+        '<span class="wk-d">' + names.charAt(dt.getDay()) + '</span></div>';
+    }
+    var weekEnd = dayOffset(now, 6 - now.getDay()), cells = "";
+    for (var k = 83; k >= 0; k--) {
+      var key = dayKey(dayOffset(weekEnd, -k));
+      if (key > tk) { cells += '<i class="future"></i>'; continue; }
+      var n = (d[key] && d[key].count) || 0;
+      cells += '<i class="' + ((n >= 20 ? "l3" : n >= 10 ? "l2" : n >= 1 ? "l1" : "") + (key === tk ? " today" : "")).trim() + '"></i>';
+    }
+    function num(v, l) { return '<div class="stat-item"><div class="stat-value">' + v + '</div><div class="stat-label">' + l + '</div></div>'; }
+    var learned = state.words.length - sc.fresh;
+    return '<div class="card record-card">' +
+      '<h2>今日</h2>' +
+      '<div class="stats-numbers">' + num(t.count + '<small> / ' + goal + '</small>', '問題') + num(t.count ? Math.round((t.correct || 0) / t.count * 100) + '%' : '—', '正答率') + num(streak + '<small>日</small>', '連続') + '</div>' +
+      '<h2 class="rec-h">この7日間</h2>' +
+      '<div class="wk" aria-hidden="true">' + bars + '</div>' +
+      '<p class="rec-line">合計 <b>' + w.a + '</b>問 ・ 正答率 <b>' + w.acc + '</b> ・ 学習した日 <b>' + w.days + '</b>/7</p>' +
+      '<h2 class="rec-h">この30日間</h2>' +
+      '<div class="stats-numbers">' + num(m.a, '問題') + num(m.acc, '正答率') + num(m.days + '<small> / 30</small>', '学習した日') + '</div>' +
+      '<div class="cal-wrap"><div class="cal" aria-hidden="true">' + cells + '</div><span class="cal-note">直近12週</span></div>' +
+      '<h2 class="rec-h">単語</h2>' +
+      '<div class="stats-numbers">' + num(sc.due, '復習待ち') + num(learned, '学習中') + num(sc.fresh, '未学習') + '</div>' +
+      '</div>';
+  }
+
   function renderStatsView() {
     var perWord = state.stats.perWord || {};
     var totalCorrect = 0, totalIncorrect = 0;
@@ -2336,8 +2401,8 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var totalAttempts = totalCorrect + totalIncorrect;
     var accuracy = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
 
-    var summaryHtml = '<div class="card stats-summary">' +
-      '<h2>学習サマリー</h2>' +
+    var summaryHtml = recordHtml() + '<div class="card stats-summary">' +
+      '<h2>これまでの合計</h2>' +
       (totalAttempts > 0
         ? '<div class="stats-numbers">' +
           '<div class="stat-item"><div class="stat-value">' + totalAttempts + '</div><div class="stat-label">出題数</div></div>' +
@@ -2345,15 +2410,6 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
           '<div class="stat-item"><div class="stat-value">' + accuracy + '%</div><div class="stat-label">正答率</div></div>' +
           '</div>'
         : '<p class="hint">まだ学習記録がありません。クイズに挑戦してみましょう。</p>') +
-      (function () {
-        var sm = studySummary();
-        if (!sm.week && !sm.streak) return totalAttempts ? '<div class="today-line"><span>今日・今週の記録は、次に答えたときから数えます</span></div>' : '';
-        return '<div class="today-line">' +
-          '<span><b>' + sm.today.a + '</b>今日' + (sm.today.a ? '（正解率' + Math.round((sm.today.c || 0) / sm.today.a * 100) + '%）' : '') + '</span>' +
-          '<span><b>' + sm.week + '</b>この7日間</span>' +
-          '<span><b>' + sm.streak + '日</b>続けています</span>' +
-          '</div>';
-      })() +
       '</div>';
 
     var wordByKey = {};
