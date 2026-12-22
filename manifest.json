@@ -1,6 +1,6 @@
 {
-  "name": "英単語クイズ",
-  "short_name": "英単語クイズ",
+  "name": "Lexi — 英単語クイズ",
+  "short_name": "Lexi",
   "id": "./",
   "start_url": "./",
   "scope": "./",

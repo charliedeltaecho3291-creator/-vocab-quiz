@@ -7,11 +7,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a0a0a">
-<meta name="apple-mobile-web-app-title" content="英単語クイズ">
+<meta name="apple-mobile-web-app-title" content="Lexi">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<title>英単語クイズ</title>
+<title>Lexi</title>
 <script>
   // 夜に開いたとき一瞬明るくならないよう、本体より先にテーマを決める（保存がなければiPhoneの設定に合わせる）
   // 2026-11-19〜 黒いガラスの表示に固定（ライト表示と切り替えボタンはやめた）
@@ -3106,7 +3106,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     app.dataset.motion = motionCue;
     motionCue = "";
     app.innerHTML =
-      '<header class="app-header"><span class="sync-badge" id="sync-badge" role="status">' + escapeHtml(syncBadgeText()) + '</span><h1>英単語クイズ</h1>' + themeButtonHtml() + '</header>' +
+      '<header class="app-header"><span class="sync-badge" id="sync-badge" role="status">' + escapeHtml(syncBadgeText()) + '</span><h1>Lexi</h1>' + themeButtonHtml() + '</header>' +
       '<main class="app-main">' + viewHtml() + '</main>' +
       navHtml() + railHandleHtml() + fabHtml();
     // 進み具合の棒は、前の長さからなめらかに伸ばす
