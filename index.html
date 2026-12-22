@@ -791,11 +791,31 @@
   .wk-day.today .wk-n, .wk-day.today .wk-d { color: var(--color-text); font-weight: 700; }
   .rec-line { margin: 10px 0 0; text-align: center; font-size: .85rem; color: var(--color-text-muted); }
   .rec-line b { color: var(--color-text); }
-  .cal-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 14px; }
-  .cal-note { font-size: 11px; color: var(--color-text-muted); }
-  .record-card .cal { grid-template-rows: repeat(7, 11px); grid-auto-columns: 11px; gap: 3px; }
-  .record-card .cal i { width: 11px; height: 11px; background: #232e47; }
-  .record-card .cal i.l1 { background: #5d5340; } .record-card .cal i.l2 { background: #a08a5f; } .record-card .cal i.l3 { background: #e6cf9f; }
+  .mon-head { display: flex; align-items: center; justify-content: space-between; }
+  .mon-head h2 { margin: 0; }
+  .mon-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--color-border); background: transparent; color: var(--color-text); display: flex; align-items: center; justify-content: center; }
+  .mon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mon-btn:disabled { opacity: .25; }
+  .mon { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 12px; }
+  .mon b { text-align: center; font-size: 11px; font-weight: 400; color: var(--color-text-muted); padding-bottom: 2px; }
+  .mon i { font-style: normal; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 9px; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--color-text-muted); background: #1f2a42; }
+  .mon i.pad { background: transparent; }
+  .mon i.future { background: transparent; color: #4b5873; border: 1px dashed #2b3650; }
+  .mon i.l1, .mon-legend i.l1 { background: #5d5340; color: #f3e9d2; }
+  .mon i.l2, .mon-legend i.l2 { background: #a08a5f; color: #10182a; font-weight: 700; }
+  .mon i.l3, .mon-legend i.l3 { background: #e9d3a4; color: #10182a; font-weight: 700; }
+  .mon i.today { box-shadow: 0 0 0 2px #ffffff; }
+  .mon-legend { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 12px; font-size: 11px; color: var(--color-text-muted); }
+  .mon-legend i { width: 13px; height: 13px; border-radius: 4px; background: #1f2a42; }
+  .mon-legend span { margin-left: 4px; opacity: .8; }
+  .md-h { margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--color-border); font-size: .95rem; color: var(--color-primary-dark); }
+  .md-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+  .md-name { width: 4.6em; font-size: .85rem; color: var(--color-text); white-space: nowrap; }
+  .md-bar { flex: 1; height: 3px; border-radius: 2px; background: #2f3b57; }
+  .md-bar i { display: block; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #c09d66, #f3e3c0); }
+  .md-n { width: 5.2em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .md-n b { font-size: .95rem; color: var(--color-text); } .md-n small { margin-left: 5px; font-size: .75rem; color: var(--color-text-muted); }
+  .md-note { margin: 8px 0 0; font-size: .8rem; color: var(--color-text-muted); }
 </style>
 </head>
 <body>
@@ -1275,7 +1295,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   }
 
   // 共有の記録へは「この単語に＋1、今日に＋1」と、変わった lv / due だけを送る（丸ごと上書きしない）
-  function recordAnswer(word, correct, first) {
+  function recordAnswer(word, correct, first, mode) {
     var key = word.english.trim().toLowerCase();
     var perWord = state.stats.perWord || (state.stats.perWord = {});
     var entry = perWord[key] || (perWord[key] = { correct: 0, incorrect: 0 });
@@ -1292,8 +1312,11 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var daily = state.stats.daily || (state.stats.daily = {});
     var d = daily[t] || (daily[t] = { a: 0, c: 0 });
     d.a++; if (correct) d.c++;
+    // 2026-12-23 出題の形ごとの回数（統計の「クイズの形」のため）。daily[日].m = { fill, choice, flashcard, arrange }
+    if (mode) { var dm = d.m || (d.m = {}); dm[mode] = (dm[mode] || 0) + 1; }
     var cutoff = dayKey(new Date(Date.now() - 120 * 86400000));
     var dayDelta = { a: increment(1) }; if (correct) dayDelta.c = increment(1);
+    if (mode) { dayDelta.m = {}; dayDelta.m[mode] = increment(1); }
     var delta = { perWord: {}, daily: {} };
     delta.perWord[key] = wordDelta;
     delta.daily[t] = dayDelta;
@@ -1302,7 +1325,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     setDoc(statsDocRef, delta, { merge: true }).catch(function (e) {
       console.error("Failed to sync stats:", e);
     });
-    return { key: key, day: t, prev: prev };
+    return { key: key, day: t, prev: prev, mode: mode || null };
   }
 
   // 押し間違いの取り消し：直前の1問の記録を元に戻す
@@ -1323,6 +1346,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var dayDelta = { a: increment(-1) };
     if (d) { d.a = Math.max(0, d.a - 1); if (u.correct) d.c = Math.max(0, (d.c || 0) - 1); }
     if (u.correct) dayDelta.c = increment(-1);
+    if (u.rec.mode && d && d.m && d.m[u.rec.mode] > 0) { d.m[u.rec.mode]--; dayDelta.m = {}; dayDelta.m[u.rec.mode] = increment(-1); }
     var delta = { perWord: {}, daily: {} };
     delta.perWord[u.rec.key] = wordDelta;
     delta.daily[u.rec.day] = dayDelta;
@@ -1655,7 +1679,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var u = { q: q, n: q.questionNumber, word: q.current, key: k, correct: correct, first: first, combo: comboCount };
     if (first) q.firstTry[k] = correct ? 1 : 0;
     if (correct) q.masteredCount++; else requeueCurrent();
-    u.rec = recordAnswer(q.current, correct, first);
+    u.rec = recordAnswer(q.current, correct, first, MODES.indexOf(q.mode) >= 0 ? q.mode : null);
     recordDaily(correct);
     comboCount = correct ? comboCount + 1 : 0;
     lastAnswer = u;
@@ -2359,7 +2383,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var d = loadDaily(), now = new Date(), tk = dayKey(now), goal = dailyGoal();
     function rec(n) { return d[dayKey(dayOffset(now, -n))] || { count: 0, correct: 0 }; }
     function sum(n) { var a = 0, c = 0, days = 0; for (var i = 0; i < n; i++) { var e = rec(i); a += e.count; c += e.correct || 0; if (e.count) days++; } return { a: a, c: c, days: days, acc: a ? Math.round(c / a * 100) + "%" : "—" }; }
-    var t = rec(0), w = sum(7), m = sum(30), streak = dailyStreak(), sc = srsCounts();
+    var t = rec(0), w = sum(7), streak = dailyStreak(), sc = srsCounts();
     var top = Math.max(goal, 1); for (var i = 0; i < 7; i++) top = Math.max(top, rec(i).count);
     var names = "日月火水木金土", bars = "";
     for (var j = 6; j >= 0; j--) {
@@ -2368,13 +2392,6 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
         '<div class="wk-col"><i style="height:' + (e.count ? Math.max(4, Math.round(e.count / top * 100)) : 0) + '%"></i></div>' +
         '<span class="wk-d">' + names.charAt(dt.getDay()) + '</span></div>';
     }
-    var weekEnd = dayOffset(now, 6 - now.getDay()), cells = "";
-    for (var k = 83; k >= 0; k--) {
-      var key = dayKey(dayOffset(weekEnd, -k));
-      if (key > tk) { cells += '<i class="future"></i>'; continue; }
-      var n = (d[key] && d[key].count) || 0;
-      cells += '<i class="' + ((n >= 20 ? "l3" : n >= 10 ? "l2" : n >= 1 ? "l1" : "") + (key === tk ? " today" : "")).trim() + '"></i>';
-    }
     function num(v, l) { return '<div class="stat-item"><div class="stat-value">' + v + '</div><div class="stat-label">' + l + '</div></div>'; }
     var learned = state.words.length - sc.fresh;
     return '<div class="card record-card">' +
@@ -2382,13 +2399,47 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       '<div class="stats-numbers">' + num(t.count + '<small> / ' + goal + '</small>', '問題') + num(t.count ? Math.round((t.correct || 0) / t.count * 100) + '%' : '—', '正答率') + num(streak + '<small>日</small>', '連続') + '</div>' +
       '<h2 class="rec-h">この7日間</h2>' +
       '<div class="wk" aria-hidden="true">' + bars + '</div>' +
-      '<p class="rec-line">合計 <b>' + w.a + '</b>問 ・ 正答率 <b>' + w.acc + '</b> ・ 学習した日 <b>' + w.days + '</b>/7</p>' +
-      '<h2 class="rec-h">この30日間</h2>' +
-      '<div class="stats-numbers">' + num(m.a, '問題') + num(m.acc, '正答率') + num(m.days + '<small> / 30</small>', '学習した日') + '</div>' +
-      '<div class="cal-wrap"><div class="cal" aria-hidden="true">' + cells + '</div><span class="cal-note">直近12週</span></div>' +
+      '<p class="rec-line">合計 <b>' + w.a + '</b>問 ・ 正答率 <b>' + w.acc + '</b> ・ 学習日 <b>' + w.days + '</b>/7</p>' +
+      monthHtml(d, now, tk) +
       '<h2 class="rec-h">単語</h2>' +
       '<div class="stats-numbers">' + num(sc.due, '復習待ち') + num(learned, '学習中') + num(sc.fresh, '未学習') + '</div>' +
       '</div>';
+  }
+
+  // 月のカレンダー（1日＝1マス、色の濃さ＝解いた数）と、その月の出題の形ごとの回数。recMonth = 0 が今月、-1 が先月
+  var recMonth = 0;
+  function monthHtml(d, now, tk) {
+    var first = new Date(now.getFullYear(), now.getMonth() + recMonth, 1), y = first.getFullYear(), mo = first.getMonth();
+    var days = new Date(y, mo + 1, 0).getDate(), a = 0, c = 0, studied = 0, cells = "", modes = {}, mt = 0, i;
+    var keys = Object.keys(d).filter(function (k) { return d[k] && d[k].count > 0; }).sort();
+    var oldest = keys.length ? keys[0].slice(0, 7) : dayKey(now).slice(0, 7), ym = dayKey(first).slice(0, 7);
+    for (i = 0; i < first.getDay(); i++) cells += '<i class="pad"></i>';
+    for (i = 1; i <= days; i++) {
+      var k = dayKey(new Date(y, mo, i)), e = d[k] || { count: 0, correct: 0 }, n = e.count || 0;
+      a += n; c += e.correct || 0; if (n) studied++;
+      var sm = ((state.stats.daily || {})[k] || {}).m;
+      if (sm) MODES.forEach(function (m) { if (sm[m] > 0) { modes[m] = (modes[m] || 0) + sm[m]; mt += sm[m]; } });
+      cells += '<i class="' + ((k > tk ? "future" : n >= 20 ? "l3" : n >= 10 ? "l2" : n >= 1 ? "l1" : "") + (k === tk ? " today" : "")).trim() + '"' +
+        (n ? ' title="' + n + '問"' : '') + '>' + i + '</i>';
+    }
+    var big = Math.max.apply(null, MODES.map(function (m) { return modes[m] || 0; }).concat([1]));
+    var rows = MODES.map(function (m) {
+      var v = modes[m] || 0;
+      return '<div class="md-row"><span class="md-name">' + MODE_SHORT[m] + '</span><div class="md-bar"><i style="width:' + Math.round(v / big * 100) + '%"></i></div>' +
+        '<span class="md-n"><b>' + v + '</b>' + (mt ? '<small>' + Math.round(v / mt * 100) + '%</small>' : '') + '</span></div>';
+    }).join("");
+    var low = mt >= 20 ? MODES.filter(function (m) { return (modes[m] || 0) / mt < 0.1; }).map(function (m) { return MODE_SHORT[m]; }) : [];
+    var note = !mt ? 'この月の形ごとの記録はまだありません（2026年12月23日から数えています）'
+      : low.length ? low.join("・") + ' が少なめです' : mt >= 20 ? 'かたよりは小さめです' : '';
+    return '<div class="rec-h mon-head">' +
+      '<button class="mon-btn" data-action="rec-month" data-d="-1" aria-label="前の月"' + (ym <= oldest ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>' +
+      '<h2>' + y + '年' + (mo + 1) + '月</h2>' +
+      '<button class="mon-btn" data-action="rec-month" data-d="1" aria-label="次の月"' + (recMonth >= 0 ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>' +
+      '<div class="mon" aria-hidden="true">' + "日月火水木金土".split("").map(function (x) { return '<b>' + x + '</b>'; }).join("") + cells + '</div>' +
+      '<div class="mon-legend" aria-hidden="true">少ない<i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i>多い<span>（1〜 ／ 10〜 ／ 20問〜）</span></div>' +
+      '<p class="rec-line">合計 <b>' + a + '</b>問 ・ 正答率 <b>' + (a ? Math.round(c / a * 100) + "%" : "—") + '</b> ・ 学習日 <b>' + studied + '</b>/' + days + '</p>' +
+      '<h3 class="md-h">クイズの形（' + (mo + 1) + '月）</h3>' + rows +
+      (note ? '<p class="md-note">' + note + '</p>' : '');
   }
 
   function renderStatsView() {
@@ -3207,6 +3258,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       case "close-nav-sheet": closeNavSheet(); return;
       case "toggle-vp-info": vpInfoOpen = !vpInfoOpen; updateViewportInfo(); return;
       case "goto-import": setView("import"); return;
+      case "rec-month": recMonth = Math.min(0, recMonth + (parseInt(target.dataset.d, 10) || 0)); render(); return;
       case "toggle-daily": try { if (dailyOpen()) localStorage.removeItem(DAILY_OPEN_KEY); else localStorage.setItem(DAILY_OPEN_KEY, "1"); } catch (err) {} lastDaily = null; render(); return;
       case "restart-quiz": case "next-session": startQuizSession("normal"); cue("next"); render(); return;
       case "retry-missed": startQuizSession("retry", missedKeys(state.quiz)); cue("next"); render(); return;
