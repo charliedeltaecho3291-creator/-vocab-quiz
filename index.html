@@ -809,12 +809,16 @@
   .mon-legend i { width: 13px; height: 13px; border-radius: 4px; background: #1f2a42; }
   .mon-legend span { margin-left: 4px; opacity: .8; }
   .md-h { margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--color-border); font-size: .95rem; color: var(--color-primary-dark); }
-  .md-row { display: flex; align-items: center; gap: 10px; min-height: 30px; }
-  .md-name { width: 4.6em; font-size: .85rem; color: var(--color-text); white-space: nowrap; }
-  .md-bar { flex: 1; height: 3px; border-radius: 2px; background: #2f3b57; }
-  .md-bar i { display: block; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #c09d66, #f3e3c0); }
-  .md-n { width: 5.2em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .md-n b { font-size: .95rem; color: var(--color-text); } .md-n small { margin-left: 5px; font-size: .75rem; color: var(--color-text-muted); }
+  .md { display: flex; align-items: center; gap: 16px; }
+  .md-ring { width: 112px; height: 112px; flex: none; }
+  .md-total { font-size: 22px; font-weight: 700; fill: #ffffff; font-family: Georgia, serif; }
+  .md-unit { font-size: 9px; fill: #aab3c5; }
+  .md-list { flex: 1; min-width: 0; }
+  .md-row { display: flex; align-items: center; gap: 8px; min-height: 27px; }
+  .md-row i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .md-name { flex: 1; font-size: .85rem; color: var(--color-text); white-space: nowrap; }
+  .md-n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .md-n b { font-size: .95rem; color: var(--color-text); } .md-n small { display: inline-block; width: 2.9em; font-size: .75rem; color: var(--color-text-muted); }
   .md-note { margin: 8px 0 0; font-size: .8rem; color: var(--color-text-muted); }
 </style>
 </head>
@@ -2422,15 +2426,25 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       cells += '<i class="' + ((k > tk ? "future" : n >= 20 ? "l3" : n >= 10 ? "l2" : n >= 1 ? "l1" : "") + (k === tk ? " today" : "")).trim() + '"' +
         (n ? ' title="' + n + '問"' : '') + '>' + i + '</i>';
     }
-    var big = Math.max.apply(null, MODES.map(function (m) { return modes[m] || 0; }).concat([1]));
-    var rows = MODES.map(function (m) {
-      var v = modes[m] || 0;
-      return '<div class="md-row"><span class="md-name">' + MODE_SHORT[m] + '</span><div class="md-bar"><i style="width:' + Math.round(v / big * 100) + '%"></i></div>' +
-        '<span class="md-n"><b>' + v + '</b>' + (mt ? '<small>' + Math.round(v / mt * 100) + '%</small>' : '') + '</span></div>';
-    }).join("");
+    // 形ごとの割合は輪で（1周＝その月の全部。切れ目の長さ＝割合）。右に名前・回数・割合
+    var MD_COLOR = { fill: "#f3e3c0", choice: "#c09d66", flashcard: "#7f9bd1", arrange: "#4f6187" };
+    var R = 40, C = 2 * Math.PI * R, acc = 0, arcs = "";
+    MODES.forEach(function (m) {
+      var v = modes[m] || 0; if (!v || !mt) return;
+      var len = v / mt * C, gap = mt === v ? 0 : 2;
+      arcs += '<circle cx="50" cy="50" r="' + R + '" fill="none" stroke="' + MD_COLOR[m] + '" stroke-width="7" stroke-dasharray="' + Math.max(0.5, len - gap).toFixed(2) + ' ' + C.toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '" transform="rotate(-90 50 50)"/>';
+      acc += len;
+    });
+    var rows = '<div class="md"><svg class="md-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="' + R + '" fill="none" stroke="#2f3b57" stroke-width="7"/>' + arcs +
+      '<text x="50" y="50" text-anchor="middle" class="md-total">' + mt + '</text><text x="50" y="64" text-anchor="middle" class="md-unit">問</text></svg>' +
+      '<div class="md-list">' + MODES.map(function (m) {
+        var v = modes[m] || 0;
+        return '<div class="md-row"><i style="background:' + MD_COLOR[m] + '"></i><span class="md-name">' + MODE_SHORT[m] + '</span>' +
+          '<span class="md-n"><b>' + v + '</b>' + (mt ? '<small>' + Math.round(v / mt * 100) + '%</small>' : '') + '</span></div>';
+      }).join("") + '</div></div>';
     var low = mt >= 20 ? MODES.filter(function (m) { return (modes[m] || 0) / mt < 0.1; }).map(function (m) { return MODE_SHORT[m]; }) : [];
     var note = !mt ? 'この月の形ごとの記録はまだありません（2026年12月23日から数えています）'
-      : low.length ? low.join("・") + ' が少なめです' : mt >= 20 ? 'かたよりは小さめです' : '';
+      : low.length ? low.join("・") + 'が少なめです' : mt >= 20 ? 'かたよりは小さめです' : '';
     return '<div class="rec-h mon-head">' +
       '<button class="mon-btn" data-action="rec-month" data-d="-1" aria-label="前の月"' + (ym <= oldest ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>' +
       '<h2>' + y + '年' + (mo + 1) + '月</h2>' +
