@@ -644,13 +644,20 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     color: #9aa0ab; font-family: inherit; transition: color .18s ease-out, transform .12s ease-out;
   }
-  html[data-nav="side"] .nav-btn:active, html[data-nav="side"] .side-btn:active { transform: scale(.92); }
+  html[data-nav="side"] .nav-btn:active, html[data-nav="side"] .side-btn:active { transform: none; }
+  html[data-nav="side"] .bottom-nav, html[data-nav="side"] .side-opts { touch-action: none; }
   html[data-nav="side"] .nav-btn .nav-icon svg, html[data-nav="side"] .side-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
   html[data-nav="side"] .nav-btn > span:not(.nav-icon):not(.nav-badge):not(.spark), html[data-nav="side"] .side-btn > span { font-size: 9.5px; font-weight: 600; letter-spacing: .02em; line-height: 1; white-space: nowrap; }
   html[data-nav="side"] .nav-btn.active, html[data-nav="side"] .side-btn.active { color: #0d1320; }
-  html[data-nav="side"] .side-pill { display: block; position: absolute; left: 3px; top: calc(3px + var(--i) * 56px); width: 52px; height: 54px; border-radius: 26px; background: linear-gradient(135deg, #f3e3c0, #d2b47c); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
-  html[data-nav="side"] .side-pill.mv { animation: sidepill .42s cubic-bezier(.3,1.35,.5,1); }
-  @keyframes sidepill { from { transform: translateY(calc((var(--p) - var(--i)) * 56px)) scale(.9, 1.08); } to { transform: none; } }
+  html[data-nav="side"] .side-pill { display: block; position: absolute; left: 3px; top: calc(3px + var(--i) * 56px); width: 52px; height: 54px; border-radius: 26px; background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.07) 45%, rgba(255,255,255,.14)); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  /* 金の板は ::before。指を置いている間（.liq）は金が消えて透明なガラスになり、離して着地すると金に戻る（Touchline と同じ。動きは liquidSide） */
+  html[data-nav="side"] .side-pill::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(135deg, #f3e3c0, #d2b47c); transition: opacity .22s ease-out; }
+  html[data-nav="side"] .liq .side-pill::before { opacity: 0; }
+  html[data-nav="side"] .liq .side-pill { box-shadow: inset 0 1px 1px rgba(255,255,255,.75), inset 0 -1px 1px rgba(255,255,255,.4), inset 0 0 0 .7px rgba(255,255,255,.28), inset 0 0 14px rgba(255,255,255,.14), 0 8px 22px rgba(0,0,0,.4); }
+  html[data-nav="side"] .liq .nav-btn, html[data-nav="side"] .liq .side-btn, html[data-nav="side"] .liq .nav-btn.active, html[data-nav="side"] .liq .side-btn.active { color: #e9edf5; }
+  html[data-nav="side"] .liq .nav-btn.near, html[data-nav="side"] .liq .side-btn.near { color: #f3dca8; }
+  html[data-nav="side"] .side-pill.mv { animation: sidepill .5s cubic-bezier(.32,.72,0,1); }
+  @keyframes sidepill { from { transform: translateY(calc((var(--p) - var(--i)) * 56px)); } to { transform: none; } }
   @media (prefers-reduced-motion: reduce) { html[data-nav="side"] .side-pill.mv { animation: none; } }
   html[data-nav="side"] .nav-sheet { align-items: center; }
   @media (max-width: 599px) {
@@ -3219,6 +3226,78 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     if (idx < 0) return "";
     return '<span class="side-pill' + (p != null && p >= 0 && p !== idx ? " mv" : "") + '" style="--i:' + idx + ';--p:' + (p != null && p >= 0 ? p : idx) + '" aria-hidden="true"></span>';
   }
+  // ---- 右の列：なぞると液体のように動く板（Touchline の liquid() と同じばね。2026-12-23）----
+  // 指を置くと浮いて透明になり、指について伸び縮みし、離すと近いボタンに吸い付く。
+  // render() が列ごと描き直すので、要素は毎回探し直し、ばねの位置だけをここで持ち続ける
+  function liquidSide(boxSel, btnSel, withBar) {
+    var S = null, held = false, moved = false, y0 = 0, goal = 0, upAt = 0, raf = 0, t0 = 0;
+    var calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    function side() { return document.documentElement.getAttribute("data-nav") === "side"; }
+    function parts() {
+      var b = document.querySelector(boxSel); if (!b) return null;
+      var bs = [].slice.call(b.querySelectorAll(btnSel)), lens = b.querySelector(".side-pill"), on = -1;
+      if (!bs.length || !lens) return null;
+      bs.forEach(function (x, i) { if (x.classList.contains("active")) on = i; });
+      return { box: b, bs: bs, lens: lens, on: on, mid: function (i) { return bs[i].offsetTop + bs[i].offsetHeight / 2; } };
+    }
+    function near(P, x) { var a = 0; P.bs.forEach(function (_, i) { if (Math.abs(P.mid(i) - x) < Math.abs(P.mid(a) - x)) a = i; }); return a; }
+    function spring(s, to, k, z, dt) { s[1] += (k * (to - s[0]) - 2 * z * Math.sqrt(k) * s[1]) * dt; s[0] += s[1] * dt; }
+    function stop() {
+      cancelAnimationFrame(raf); raf = 0; held = false;
+      var P = parts(); if (!P) return;
+      P.box.classList.remove("liq"); P.lens.style.transform = ""; P.box.style.translate = ""; P.box.style.scale = "";
+      P.bs.forEach(function (b) { b.classList.remove("near"); b.style.scale = ""; });
+    }
+    function tick(t) {
+      var P = parts(); if (!side() || !P || P.on < 0) return stop();
+      var left = Math.min((t - t0) / 1000, .034); t0 = t;
+      if (!held && t - upAt > 350) goal = P.mid(P.on);   // 離したあとは、実際に選ばれたボタンへ
+      for (; left > 0; left -= 1 / 240) { var dt = Math.min(left, 1 / 240);
+        spring(S.x, goal, held ? 900 : 420, held ? .82 : .66, dt);
+        spring(S.st, Math.min(Math.abs(S.x[1]) / 3200, .34), 520, .42, dt);
+        spring(S.up, held ? 1 : 0, held ? 420 : 300, held ? .6 : .7, dt); }
+      var x = S.x[0], st = S.st[0], up = S.up[0], a = P.mid(0), z = P.mid(P.bs.length - 1), over = x < a ? x - a : x > z ? x - z : 0;
+      var sa = ((1 + .13 * up) * (1 + st)).toFixed(4), sb = ((1 + .2 * up) * (1 - st * .5)).toFixed(4);   // sa：動く向き（縦）、sb：横
+      P.lens.style.animation = "none";
+      P.lens.style.transform = "translateY(" + (x - P.mid(P.on)).toFixed(2) + "px) scale(" + sb + ", " + sa + ")";
+      if (withBar) { P.box.style.translate = "0 " + (over * .35).toFixed(2) + "px"; P.box.style.scale = (1 + .02 * up).toFixed(4); }
+      var n = near(P, x);
+      P.bs.forEach(function (b, i) { b.classList.toggle("near", i === n); b.style.scale = (1 + .13 * Math.max(0, up) * Math.max(0, 1 - Math.abs(P.mid(i) - x) / b.offsetHeight)).toFixed(4); });
+      P.box.classList.toggle("liq", held || up > .25 || Math.abs(x - goal) > 6);   // 着地に合わせて色が戻る
+      if (!held && t - upAt > 400 && Math.abs(x - goal) < .3 && Math.abs(S.x[1]) < 4 && Math.abs(up) < .004 && Math.abs(st) < .004) return stop();
+      raf = requestAnimationFrame(tick);
+    }
+    function aim(e, P) {
+      var x = e.clientY - P.box.getBoundingClientRect().top, a = P.mid(0), z = P.mid(P.bs.length - 1);
+      function soft(d) { return 22 * (1 - Math.exp(-d / 60)); }
+      goal = x < a ? a - soft(a - x) : x > z ? z + soft(x - z) : x;
+    }
+    document.addEventListener("pointerdown", function (e) {
+      if (!e.target.closest || !e.target.closest(boxSel) || !side() || calm.matches || !e.isPrimary || e.button) return;
+      var P = parts(); if (!P || P.on < 0) return;
+      if (!raf) { S = { x: [P.mid(P.on), 0], st: [0, 0], up: [0, 0] }; t0 = performance.now(); raf = requestAnimationFrame(tick); }
+      held = true; moved = false; y0 = e.clientY; aim(e, P);
+    });
+    document.addEventListener("pointermove", function (e) {
+      if (!held || !e.isPrimary) return;
+      var P = parts(); if (!P) return;
+      if (!moved && Math.abs(e.clientY - y0) > 8) moved = true;
+      aim(e, P);
+    });
+    function end(e) {
+      if (!held || !e.isPrimary) return; held = false; upAt = performance.now();
+      var P = parts(); if (!P) return;
+      if (e.type === "pointercancel") { goal = P.mid(Math.max(P.on, 0)); return; }
+      var gi = near(P, goal); goal = P.mid(gi); if (!moved) return;   // 軽く押しただけなら、ふつうの click が選ぶ
+      function eat(ev) { ev.stopPropagation(); ev.preventDefault(); }
+      window.addEventListener("click", eat, { capture: true, once: true }); setTimeout(function () { window.removeEventListener("click", eat, { capture: true }); }, 60);
+      if (gi !== P.on) { window.removeEventListener("click", eat, { capture: true }); P.bs[gi].click(); window.addEventListener("click", eat, { capture: true, once: true }); }
+    }
+    document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+  }
+  liquidSide(".bottom-nav", ".nav-btn", true);
+  liquidSide(".side-opts", ".side-btn", false);
+
   var SIDE_ICON = {
     fill: '<path d="M4 7h7M15 7h5M4 12h4M4 17h9M17 17h3"/><path d="M10 13.5h8" stroke-width="2.6"/>',
     choice: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2" fill="currentColor"/>',
