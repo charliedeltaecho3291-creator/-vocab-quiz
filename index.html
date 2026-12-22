@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0a0a0a">
+<meta name="theme-color" content="#0d1320">
 <meta name="apple-mobile-web-app-title" content="Lexi">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -52,32 +52,34 @@
     --radius: 14px;
     color-scheme: light;
   }
-  /* 黒ベース（2026-11-20〜）：地は #0a0a0a、カードは不透明な濃いグレー #1a1c21・枠 #33363d。
+  /* 黒ベース（2026-11-20〜）：地は #0d1320、カードは不透明な濃いグレー #172033・枠 #2b3650。
      読みやすさのため、ぼかし・半透明・背景の光はやめた。正解は緑 #3ddc7e、不正解は赤 #ff6b6b */
   html[data-theme="dark"] {
-    --color-bg: #0a0a0a;
-    --color-card: #1a1c21;
-    --color-sticky: #1a1c21;   /* 下に貼り付く操作の地：カードと同じ不透明な色で、後ろの文字を隠す */
-    --color-primary: #f2f2f2;
-    --color-primary-dark: #ffffff;
+    --color-bg: #0d1320;
+    --color-card: #172033;
+    --color-sticky: #172033;   /* 下に貼り付く操作の地：カードと同じ不透明な色で、後ろの文字を隠す */
+    --color-primary: #d9bc85;
+    --color-primary-dark: #ecd9b0;
     --color-success: #3ddc7e;
     --color-error: #ff6b6b;
     --color-text: #ffffff;
-    --color-text-muted: #b4b9c2;
-    --color-border: #33363d;
-    --color-on-primary: #0a0a0a;
-    --color-primary-press: #d4d4d6;
-    --color-wash: #24272d;
-    --color-wash-strong: #2e3138;
-    --color-track: #15171b;
-    --color-thumb: #2a2d34;
-    --color-thumb-press: #202329;
+    --color-text-muted: #aab3c5;
+    --color-border: #2b3650;
+    --color-on-primary: #0d1320;
+    --color-primary-press: #c09d66;
+    --color-wash: #1e2940;
+    --color-wash-strong: #28344f;
+    --color-track: #111827;
+    --color-thumb: #243049;
+    --color-thumb-press: #1c2740;
     --glass-shine: 0 0 0 transparent;
     --shadow-card: 0 6px 20px rgba(0,0,0,0.35);
     --shadow-thumb: none;
     color-scheme: dark;
   }
-  html[data-theme="dark"] { background: var(--color-bg); }
+  html[data-theme="dark"] { background: radial-gradient(circle at 32% 8%, #1d2740, #0f1524 55%, #0a0e18) fixed; background-color: var(--color-bg); }
+  /* 2026-12-23 紺と金（アイコンと Touchline にそろえる）。題は飾り文字 */
+  html[data-theme="dark"] .app-header h1 { font-family: Georgia, "Times New Roman", serif; letter-spacing: .18em; text-transform: uppercase; font-size: 1.05rem; }
   html[data-theme="dark"] body { background: transparent; }
   /* 背景の光：ぼかした大きな円（放射グラデーション）を3つ、40〜60秒かけてゆっくり漂わせる */
   html[data-theme="dark"] body::before, html[data-theme="dark"] body::after, html[data-theme="dark"] #app::before { display: none; }
@@ -94,10 +96,10 @@
   @media (prefers-reduced-motion: reduce) { html[data-theme="dark"] body::before, html[data-theme="dark"] body::after, html[data-theme="dark"] #app::before { animation: none; } }
   /* ガラス：後ろの光をぼかして透かす。上辺の細いツヤは --shadow-card の inset */
   html[data-theme="dark"] .card, html[data-theme="dark"] .word-card { border: 1px solid var(--color-border); }
-  html[data-theme="dark"] .bottom-nav { background: #1a1c21; border-top-color: #33363d; }
+  html[data-theme="dark"] .bottom-nav { background: #172033; border-top-color: #2b3650; }
   html[data-theme="dark"] .choice-btn, html[data-theme="dark"] .btn-outline, html[data-theme="dark"] .arrange-token-btn, html[data-theme="dark"] .filter-chip:not(.active) { box-shadow: var(--glass-shine); }
   html[data-theme="dark"] .btn-primary.sticky-action { box-shadow: 0 0 0 10px var(--color-sticky); }
-  html[data-theme="dark"] .nav-btn:active { background: #24272d; }
+  html[data-theme="dark"] .nav-btn:active { background: #1e2940; }
   html[data-theme="dark"] .mode-toggle { background: #121418; }
   html[data-theme="dark"] .theme-toggle { display: none; }
   html { -webkit-text-size-adjust: 100%; }
@@ -384,7 +386,7 @@
     top: 56%; transform: translateY(-50%);
     width: var(--rail-w); max-width: none;
     flex-direction: column; align-items: center; gap: 6px; padding: 8px;
-    background: #1a1c21; border: 1px solid #33363d; border-radius: 32px;
+    background: #172033; border: 1px solid #2b3650; border-radius: 32px;
     box-shadow: 0 8px 24px rgba(0,0,0,.5);
     z-index: 5; touch-action: none;   /* なぞっている間に画面がスクロールしないように */
   }
@@ -400,7 +402,7 @@
   /* 選択中：白い丸がボタンいっぱい、アイコンは黒 */
   html[data-nav="rail"] .nav-btn::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #ffffff; transform: scale(0); }
   html[data-nav="rail"] .nav-btn.active::before { transform: scale(1); }
-  html[data-nav="rail"] .nav-btn.active { color: #0a0a0a; }
+  html[data-nav="rail"] .nav-btn.active { color: #0d1320; }
   /* 未取り込みの件数バッジ（件数が取れるときだけ出す） */
   .nav-badge { position: absolute; top: -2px; right: -2px; z-index: 2; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ff6b6b; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
   .nav-btn { position: relative; }
@@ -408,7 +410,7 @@
   .dock-tip { display: none; }
   html[data-nav="rail"] .dock-tip {
     display: block; position: absolute; right: calc(100% + 12px); top: 0; transform: translateY(-50%);
-    background: #ffffff; color: #0a0a0a; font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 8px;
+    background: #ffffff; color: #0d1320; font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 8px;
     white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s ease-out;
   }
   html[data-nav="rail"] .dock-tip::after { content: ""; position: absolute; left: 100%; top: 50%; transform: translateY(-50%); border: 5px solid transparent; border-left-color: #ffffff; }
@@ -458,7 +460,7 @@
   .nav-sheet { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.45); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
   html[data-nav="rail"] .nav-sheet { align-items: center; }
   .nav-sheet[hidden] { display: none; }
-  .nav-sheet .sheet-card { width: 100%; max-width: 380px; background: #1a1c21; border: 1px solid #33363d; border-radius: 20px; padding: 16px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); animation: enter-fade .16s ease-out both; }
+  .nav-sheet .sheet-card { width: 100%; max-width: 380px; background: #172033; border: 1px solid #2b3650; border-radius: 20px; padding: 16px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); animation: enter-fade .16s ease-out both; }
   .nav-sheet h2 { text-align: center; margin-bottom: 12px; }
   .nav-pref-note { font-size: 0.75rem; color: var(--color-text-muted); text-align: center; margin: 8px 0 0; }
 
@@ -505,7 +507,7 @@
   .ring-arc { stroke-linecap: round; transition: stroke-dashoffset .35s var(--ease-out); }
   .daily-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
   .dstats { display: flex; gap: 6px 18px; flex-wrap: wrap; }
-  .dstat-label { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #b4b9c2; white-space: nowrap; }
+  .dstat-label { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #aab3c5; white-space: nowrap; }
   .dstat-label i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .dstat-value { display: inline-block; font-size: 17px; font-weight: 700; color: #ffffff; font-variant-numeric: tabular-nums; white-space: nowrap; transform-origin: left center; }
   .dstat-value.bump { animation: bump .25s ease-out; }
@@ -536,20 +538,20 @@
   /* 穴埋め */
   .fill-q { text-align: left; }
   .fill-sentence { font-size: 20px; font-weight: 500; line-height: 1.75; color: #ffffff; margin: 2px 0 8px; }
-  .blank { display: inline-block; min-width: 3em; height: 1.1em; border-bottom: 2px solid #b4b9c2; vertical-align: -0.2em; margin: 0 3px; }
+  .blank { display: inline-block; min-width: 3em; height: 1.1em; border-bottom: 2px solid #aab3c5; vertical-align: -0.2em; margin: 0 3px; }
   .blank.filled { height: auto; min-width: 0; padding: 0 2px; font-weight: 700; vertical-align: baseline; }
   .blank.ok { color: #3ddc7e; border-bottom-color: #3ddc7e; }
   .blank.ng { color: #ff6b6b; border-bottom-color: #ff6b6b; }
   #app[data-motion="answer"] .blank.ng { animation: shake .3s ease-out; }
-  .fill-ja { font-size: 15px; color: #b4b9c2; line-height: 1.6; margin-bottom: 16px; }
+  .fill-ja { font-size: 15px; color: #aab3c5; line-height: 1.6; margin-bottom: 16px; }
 
   /* 解説カード */
   .explain-card { text-align: left; }
   .explain-en { font-size: 17px; font-weight: 700; color: #ffffff; }
   .explain-ja { font-size: 15px; color: #ffffff; margin-top: 4px; line-height: 1.5; }
   .explain-ex { font-size: 15px; color: #ffffff; margin-top: 10px; line-height: 1.6; }
-  .explain-exja { font-size: 14px; color: #b4b9c2; margin-top: 4px; line-height: 1.6; }
-  .explain-picked { font-size: 14px; color: #b4b9c2; margin-top: 10px; padding-top: 10px; border-top: 1px solid #33363d; }
+  .explain-exja { font-size: 14px; color: #aab3c5; margin-top: 4px; line-height: 1.6; }
+  .explain-picked { font-size: 14px; color: #aab3c5; margin-top: 10px; padding-top: 10px; border-top: 1px solid #2b3650; }
   .explain-picked b { color: #ffffff; }
   .next-btn { display: block; width: 100%; margin-top: 12px; }
   .next-btn.sticky-action { --color-sticky: var(--color-bg, #0b0b0c); }
@@ -631,7 +633,7 @@
     position: fixed; left: auto; margin: 0; max-width: none; width: 60px; z-index: 5;
     right: calc(2px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
     display: flex; flex-direction: column; gap: 2px; padding: 3px;
-    background: rgba(28,30,36,.82); border: 1px solid rgba(255,255,255,.14); border-radius: 30px;
+    background: rgba(23,32,51,.86); border: 1px solid rgba(255,255,255,.14); border-radius: 30px;
     box-shadow: 0 8px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12);
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
@@ -645,8 +647,8 @@
   html[data-nav="side"] .nav-btn:active, html[data-nav="side"] .side-btn:active { transform: scale(.92); }
   html[data-nav="side"] .nav-btn .nav-icon svg, html[data-nav="side"] .side-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
   html[data-nav="side"] .nav-btn > span:not(.nav-icon):not(.nav-badge):not(.spark), html[data-nav="side"] .side-btn > span { font-size: 9.5px; font-weight: 600; letter-spacing: .02em; line-height: 1; white-space: nowrap; }
-  html[data-nav="side"] .nav-btn.active, html[data-nav="side"] .side-btn.active { color: #0a0a0a; }
-  html[data-nav="side"] .side-pill { display: block; position: absolute; left: 3px; top: calc(3px + var(--i) * 56px); width: 52px; height: 54px; border-radius: 26px; background: #f4f4f5; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  html[data-nav="side"] .nav-btn.active, html[data-nav="side"] .side-btn.active { color: #0d1320; }
+  html[data-nav="side"] .side-pill { display: block; position: absolute; left: 3px; top: calc(3px + var(--i) * 56px); width: 52px; height: 54px; border-radius: 26px; background: linear-gradient(135deg, #f3e3c0, #d2b47c); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
   html[data-nav="side"] .side-pill.mv { animation: sidepill .42s cubic-bezier(.3,1.35,.5,1); }
   @keyframes sidepill { from { transform: translateY(calc((var(--p) - var(--i)) * 56px)) scale(.9, 1.08); } to { transform: none; } }
   @media (prefers-reduced-motion: reduce) { html[data-nav="side"] .side-pill.mv { animation: none; } }
@@ -686,12 +688,12 @@
   html[data-nav="fab"] .fab-toggle {
     display: flex; align-items: center; justify-content: center; position: fixed; z-index: 8;
     right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
-    width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 1px solid #4a4e57; background: #1a1c21; color: #ffffff;
+    width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 1px solid #3a4763; background: #172033; color: #ffffff;
     box-shadow: 0 6px 18px rgba(0,0,0,.6); cursor: pointer; transition: background-color .15s ease-out, color .15s ease-out, transform .12s ease-out;
   }
   .fab-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .fab-toggle .ic-close { display: none; }
-  html.fab-open .fab-toggle { background: #ffffff; color: #0a0a0a; border-color: #ffffff; }
+  html.fab-open .fab-toggle { background: #ffffff; color: #0d1320; border-color: #ffffff; }
   html.fab-open .fab-toggle .ic-menu { display: none; }
   html.fab-open .fab-toggle .ic-close { display: block; }
   html[data-nav="fab"] .fab-toggle:active { transform: scale(0.92); }
@@ -713,10 +715,10 @@
   html.fab-open[data-nav="fab"] .nav-btn:nth-child(3) { --d: 35ms; }
   html.fab-open[data-nav="fab"] .nav-btn:nth-child(2) { --d: 70ms; }
   html.fab-open[data-nav="fab"] .nav-btn:nth-child(1) { --d: 105ms; }
-  html[data-nav="fab"] .nav-btn .nav-icon { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid #4a4e57; background: #1a1c21; color: #ffffff; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+  html[data-nav="fab"] .nav-btn .nav-icon { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid #3a4763; background: #172033; color: #ffffff; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
   html[data-nav="fab"] .nav-btn .nav-icon svg { width: 20px; height: 20px; }
-  html[data-nav="fab"] .nav-btn.active .nav-icon { background: #ffffff; color: #0a0a0a; border-color: #ffffff; }
-  html[data-nav="fab"] .nav-btn > span:not(.nav-icon):not(.nav-badge):not(.spark) { background: #ffffff; color: #0a0a0a; padding: 6px 10px; border-radius: 8px; line-height: 1.2; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+  html[data-nav="fab"] .nav-btn.active .nav-icon { background: #ffffff; color: #0d1320; border-color: #ffffff; }
+  html[data-nav="fab"] .nav-btn > span:not(.nav-icon):not(.nav-badge):not(.spark) { background: #ffffff; color: #0d1320; padding: 6px 10px; border-radius: 8px; line-height: 1.2; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
   html[data-nav="fab"] .nav-sheet { align-items: center; }
 
   /* 一覧：編集・外す・戻す（2026-12-13） */
@@ -739,14 +741,14 @@
   .back-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 6px 16px 6px 10px; border-radius: 999px; border: 1px solid var(--color-border); background: transparent; color: var(--color-text); font-size: 14px; font-weight: 600; cursor: pointer; }
   .back-link:active { background: var(--color-wash); }
   .back-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .toast { position: fixed; z-index: 30; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-radius: 14px; background: #f2f2f2; color: #0a0a0a; font-size: 14px; font-weight: 600; line-height: 1.4; box-shadow: 0 10px 30px rgba(0,0,0,.6); animation: enter-fade .16s ease-out both; }
+  .toast { position: fixed; z-index: 30; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-radius: 14px; background: #f2f2f2; color: #0d1320; font-size: 14px; font-weight: 600; line-height: 1.4; box-shadow: 0 10px 30px rgba(0,0,0,.6); animation: enter-fade .16s ease-out both; }
   .toast[hidden] { display: none; }
   .toast.error { background: #3a1d1f; color: #ffd9d9; border: 1px solid #7a3338; }
   .toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
-  .toast-btn { flex: none; min-height: 40px; padding: 6px 14px; border-radius: 10px; border: none; background: #0a0a0a; color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .toast-btn { flex: none; min-height: 40px; padding: 6px 14px; border-radius: 10px; border: none; background: #0d1320; color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer; }
   .edit-sheet { position: fixed; top: 0; left: 0; right: 0; height: 100%; z-index: 25; display: flex; align-items: flex-start; justify-content: center; background: rgba(0,0,0,.65); padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   .edit-sheet[hidden] { display: none; }
-  .edit-card { width: 100%; max-width: 560px; background: #1a1c21; border: 1px solid #33363d; border-radius: 20px; padding: 18px 16px 0; box-shadow: 0 20px 50px rgba(0,0,0,.5); animation: enter-fade .16s ease-out both; }
+  .edit-card { width: 100%; max-width: 560px; background: #172033; border: 1px solid #2b3650; border-radius: 20px; padding: 18px 16px 0; box-shadow: 0 20px 50px rgba(0,0,0,.5); animation: enter-fade .16s ease-out both; }
   .edit-card h2 { margin: 0 0 12px; }
   .edit-field { display: block; margin-bottom: 12px; }
   .edit-field > span { display: block; font-size: 13px; font-weight: 600; color: var(--color-text-muted); margin-bottom: 4px; }
@@ -755,7 +757,7 @@
   .edit-field input:focus, .edit-field textarea:focus { outline: none; border-color: #8a8f99; }
   .edit-more { margin: 4px 0 12px; }
   .edit-more summary { min-height: 40px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--color-text-muted); cursor: pointer; }
-  .edit-foot { position: sticky; bottom: 0; z-index: 1; margin: 0 -16px; padding: 10px 16px 16px; background: #1a1c21; border-top: 1px solid #33363d; border-radius: 0 0 20px 20px; }
+  .edit-foot { position: sticky; bottom: 0; z-index: 1; margin: 0 -16px; padding: 10px 16px 16px; background: #172033; border-top: 1px solid #2b3650; border-radius: 0 0 20px 20px; }
   .edit-msg { font-size: 14px; color: var(--color-error); }
   .edit-msg:not(:empty) { margin-bottom: 8px; }
   .edit-msg.busy { color: var(--color-text-muted); }
@@ -2816,7 +2818,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var t = "dark";  // 黒いガラスに固定
     document.documentElement.setAttribute("data-theme", t);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = "#0a0a0a";
+    if (meta) meta.content = "#0d1320";
     var btn = document.querySelector(".theme-toggle");
     if (btn) btn.outerHTML = themeButtonHtml();  // 画面全体は描き直さない（入力中の文字を消さない）
   }
