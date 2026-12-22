@@ -819,6 +819,21 @@
   .md-name { flex: 1; font-size: .85rem; color: var(--color-text); white-space: nowrap; }
   .md-n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .md-n b { font-size: .95rem; color: var(--color-text); } .md-n small { display: inline-block; width: 2.9em; font-size: .75rem; color: var(--color-text-muted); }
+  .wk-banner { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; width: 100%; text-align: left; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--color-primary); background: rgba(217,188,133,.09); color: var(--color-text); font: inherit; cursor: pointer; }
+  .wk-banner .wkb-t { font-size: .8rem; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+  .wk-banner .wkb-t b { color: var(--color-primary-dark); font-size: .95rem; margin-right: 8px; }
+  .wk-banner .wkb-s { grid-column: 1; font-size: .74rem; color: var(--color-text-muted); }
+  .wk-banner .wkb-go { grid-column: 2; grid-row: 1 / span 2; padding: 8px 14px; border-radius: 999px; background: linear-gradient(160deg, #f3e3c0, #c09d66); color: #141c2c; font-weight: 700; font-size: .85rem; }
+  .wk-result .wk-res-label { margin: 0; font-size: .8rem; color: var(--color-text-muted); }
+  .wk-result .wk-score { margin: 6px 0 0; color: var(--color-text-muted); font-size: 1rem; }
+  .wk-result .wk-score b { font-family: Georgia, serif; font-size: 4rem; line-height: 1; color: var(--color-primary-dark); font-variant-numeric: tabular-nums; margin-right: 4px; }
+  .wk-result.fail .wk-score b { color: var(--color-text); }
+  .wkh { display: grid; gap: 6px; }
+  .wkh-row { display: grid; grid-template-columns: 1fr auto 5.5em 2.6em; gap: 10px; align-items: baseline; font-size: .9rem; font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+  .wkh-row b { color: var(--color-text); font-size: 1.05rem; text-align: right; } .wkh-row b small { font-size: .7rem; font-weight: 400; margin-left: 1px; }
+  .wkh-row i { font-style: normal; font-size: .78rem; text-align: center; padding: 2px 0; border-radius: 999px; border: 1px solid var(--color-border); }
+  .wkh-row i.pass { border-color: var(--color-primary); color: var(--color-primary-dark); }
+  .wkh-row em { font-style: normal; font-size: .75rem; text-align: right; }
   .md-note { margin: 8px 0 0; font-size: .8rem; color: var(--color-text-muted); }
 </style>
 </head>
@@ -1504,6 +1519,139 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       .map(function (x) { return x.w; });
   }
 
+  // ---- 週のまとめテスト（2026-12-23）----
+  // 日曜に、その週（月〜日）に答えた単語から20問。選択式・穴埋め・並べ替えを混ぜる（カードは自己申告なので外す）。
+  // 80点で合格。合格するまで、ふつうの20語に新しい単語（まだ出ていない単語）は入らない。日曜を過ぎても受けられる。
+  // 結果は共有の記録 stats.weekly[週の月曜の日付] = { best, tries, pass } と、端末内（WEEKLY_KEY）の両方に残す。
+  // テストの答えは、単語ごとの記録・出番の日・今日の問題数には数えない。
+  var WEEKLY_START = "2026-12-21", WEEKLY_PASS = 80, WEEKLY_SIZE = 20, WEEKLY_MIN = 10;
+  var WEEKLY_KEY = "quizWeekly", WEEKLY_POOL_KEY = "quizWeeklyPool";
+  function weekInfo(now) {
+    now = now || new Date();
+    var sun = dayOffset(now, -now.getDay()), mon = dayOffset(sun, -6);   // いちばん近い、過ぎた日曜（今日が日曜なら今日）
+    return { key: dayKey(mon), from: dayKey(mon), to: dayKey(sun), mon: mon, sun: sun, sunday: now.getDay() === 0 };
+  }
+  // 最後に採点された日（出番の日と段階から逆算。記録に日付を足さずに済ませる）
+  function lastGradedDay(st) {
+    if (!st || !st.due || st.lv === undefined) return null;
+    var p = st.due.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return dayKey(dayOffset(d, -(st.lv > 0 ? SRS_DAYS[st.lv] : 1)));
+  }
+  function weeklyLocal() { try { return JSON.parse(localStorage.getItem(WEEKLY_KEY) || "{}") || {}; } catch (e) { return {}; } }
+  function weeklyResult(key) {
+    var a = (state.stats.weekly || {})[key], b = weeklyLocal()[key];
+    if (!a || !b) return a || b || null;
+    return { best: Math.max(a.best || 0, b.best || 0), tries: Math.max(a.tries || 0, b.tries || 0), pass: !!(a.pass || b.pass) };
+  }
+  function weeklyPool(wi) {
+    var saved = null;
+    if (!wi.sunday) { try { saved = JSON.parse(localStorage.getItem(WEEKLY_POOL_KEY) || "null"); } catch (e) { saved = null; } }
+    if (saved && saved.week === wi.key && Array.isArray(saved.keys)) return saved.keys;
+    var keys = [];
+    state.words.forEach(function (w) { var g = lastGradedDay(statOf(w)); if (g && g >= wi.from && g <= wi.to) keys.push(wkey(w)); });
+    // 日曜を過ぎたら、その時点の単語で固定する（今週の勉強で先週分が減っていかないように）
+    if (!wi.sunday && remoteStatsReady) { try { localStorage.setItem(WEEKLY_POOL_KEY, JSON.stringify({ week: wi.key, keys: keys })); } catch (e) {} }
+    return keys;
+  }
+  // 受けられるテストがなければ null（始める前の週・その週の単語が少ない）
+  function weeklyStatus() {
+    var wi = weekInfo();
+    if (wi.key < WEEKLY_START) return null;
+    var res = weeklyResult(wi.key), pool = weeklyPool(wi);
+    if (pool.length < WEEKLY_MIN) return null;
+    return { wi: wi, res: res, pool: pool, passed: !!(res && res.pass) };
+  }
+  function weeklyLocked() { var st = weeklyStatus(); return !!st && !st.passed; }
+  function weekLabel(wi) { return (wi.mon.getMonth() + 1) + "/" + wi.mon.getDate() + "〜" + (wi.sun.getMonth() + 1) + "/" + wi.sun.getDate(); }
+  function startWeeklyTest() {
+    var st = weeklyStatus(); if (!st) return;
+    var byKey = {}; state.words.forEach(function (w) { byKey[wkey(w)] = w; });
+    var words = shuffle(st.pool.map(function (k) { return byKey[k]; }).filter(Boolean)).slice(0, WEEKLY_SIZE);
+    if (!words.length) return;
+    var rot = ["choice", "fill", "choice", "fill", "arrange"], plan = {};
+    words.forEach(function (w, i) {
+      var m = rot[i % rot.length];
+      if (m === "arrange" && tokenizeExample(w.example).length < 2) m = "fill";
+      if (m === "fill" && !fillSpan(w)) m = "choice";
+      plan[wkey(w)] = m;
+    });
+    var cur = state.quiz;
+    var q = {
+      mode: "choice", kind: "test", week: st.wi.key, label: weekLabel(st.wi), plan: plan, back: cur.kind === "test" ? cur.back : cur.mode,
+      queue: words, totalUnique: words.length, masteredCount: 0, questionNumber: 0, current: null, answered: false, revealed: false,
+      selectedChoice: null, isCorrect: null, choices: [], arrangeTokens: [], arrangeOrder: [], arrangeSelected: [], finished: false, firstTry: {}
+    };
+    clearTimeout(advTimer); advTimer = null; advTag = ""; fillSwap = null; lastAnswer = null;
+    state.quiz = q;
+    advanceQuestionFor(q);
+  }
+  function leaveWeeklyTest() {
+    var q = state.quiz; if (q.kind !== "test") return;
+    clearTimeout(advTimer); advTimer = null; advTag = ""; fillSwap = null;
+    var mode = MODES.indexOf(q.back) >= 0 ? q.back : "choice";
+    state.quiz = state.sessions[mode] || newSession(mode);
+    saveSessions();
+  }
+  // 採点して結果を残す（1回のテストにつき1度だけ）
+  function scoreWeeklyTest(q) {
+    if (q.scored) return q.scored;
+    var total = Object.keys(q.firstTry).length || 1, ok = total - missedKeys(q).length;
+    var score = Math.round(ok / total * 100), prev = weeklyResult(q.week) || {};
+    var r = { best: Math.max(prev.best || 0, score), tries: (prev.tries || 0) + 1, pass: !!prev.pass || score >= WEEKLY_PASS };
+    q.scored = { score: score, ok: ok, total: total, pass: score >= WEEKLY_PASS, tries: r.tries };
+    var loc = weeklyLocal(); loc[q.week] = r;
+    try { localStorage.setItem(WEEKLY_KEY, JSON.stringify(loc)); } catch (e) {}
+    (state.stats.weekly || (state.stats.weekly = {}))[q.week] = r;
+    cacheStatsLocally(state.stats);
+    var delta = { weekly: {} }; delta.weekly[q.week] = { best: r.best, tries: increment(1), pass: r.pass };
+    setDoc(statsDocRef, delta, { merge: true }).catch(function (e) { console.error("Failed to sync weekly test:", e); });
+    return q.scored;
+  }
+  function weeklyBannerHtml() {
+    var st = weeklyStatus();
+    if (!st || st.passed) return "";
+    return '<button class="wk-banner" data-action="start-weekly-test">' +
+      '<span class="wkb-t"><b>今週のテスト</b>' + weekLabel(st.wi) + (st.res ? ' ・ 前回までの最高 ' + st.res.best + '点' : '') + '</span>' +
+      '<span class="wkb-s">' + WEEKLY_PASS + '点で合格。合格するまで、新しい単語は出ません</span>' +
+      '<span class="wkb-go">受ける</span></button>';
+  }
+  function weeklyCompleteHtml(q) {
+    var sc = scoreWeeklyTest(q), missed = missedKeys(q);
+    var byKey = {}; state.words.forEach(function (w) { byKey[wkey(w)] = w; });
+    var missedRows = missed.map(function (k) { return byKey[k]; }).filter(Boolean).map(function (w) {
+      return '<details><summary><div><div class="english-text">' + escapeHtml(w.english) + '</div><div class="japanese-text">' + escapeHtml(w.japanese) + '</div></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>' +
+        '<div class="detail"><div class="example-text">' + highlightExample(w.example, w.english) + '</div><div class="example-ja-text">' + escapeHtml(w.exampleJa) + '</div></div></details>';
+    }).join("");
+    return '<div class="card session-complete pin-bottom wk-result ' + (sc.pass ? "pass" : "fail") + '">' +
+      '<p class="wk-res-label">今週のテスト ' + escapeHtml(q.label) + '</p>' +
+      '<p class="wk-score"><b>' + sc.score + '</b>点</p>' +
+      '<p class="complete-title">' + (sc.pass ? "合格" : "あと" + (WEEKLY_PASS - sc.score) + "点") + '</p>' +
+      '<p class="complete-score">' + sc.total + '問中 <b>' + sc.ok + '</b>問 正解 ・ ' + sc.tries + '回目' +
+      (sc.pass ? '<br>新しい単語が出るようになりました' : '<br>' + WEEKLY_PASS + '点に届くまで、新しい単語は出ません') + '</p>' +
+      (missedRows ? '<div class="missed-list">' + missedRows + '</div>' : '') +
+      '<div class="complete-actions sticky-action">' +
+      (sc.pass ? '<button class="btn btn-primary" data-action="leave-weekly-test">クイズに戻る</button>'
+               : '<button class="btn btn-primary" data-action="start-weekly-test">もう一度受ける</button><button class="btn btn-outline" data-action="leave-weekly-test">復習してから受ける</button>') +
+      '</div></div>';
+  }
+  // 統計のページ：週ごとの合否（新しい週から6つまで）
+  function weeklyHistoryHtml() {
+    var all = {}, a = state.stats.weekly || {}, b = weeklyLocal();
+    Object.keys(a).concat(Object.keys(b)).forEach(function (k) { all[k] = weeklyResult(k); });
+    var st = weeklyStatus(), keys = Object.keys(all).sort().reverse().slice(0, 6), rows = "";
+    if (st && !all[st.wi.key]) rows += '<div class="wkh-row"><span>' + weekLabel(st.wi) + '</span><b>—</b><i class="wait">まだ</i></div>';
+    keys.forEach(function (k) {
+      var p = k.split("-"), mon = new Date(+p[0], +p[1] - 1, +p[2]), r = all[k];
+      rows += '<div class="wkh-row"><span>' + weekLabel({ mon: mon, sun: dayOffset(mon, 6) }) + '</span><b>' + (r.best || 0) + '<small>点</small></b>' +
+        '<i class="' + (r.pass ? "pass" : "wait") + '">' + (r.pass ? "合格" : "あと" + (WEEKLY_PASS - (r.best || 0)) + "点") + '</i><em>' + (r.tries || 1) + '回</em></div>';
+    });
+    var streak = 0, ks = Object.keys(all).sort().reverse();
+    for (var i = 0; i < ks.length; i++) { if (all[ks[i]].pass) streak++; else if (i > 0 || !st || ks[i] !== st.wi.key) break; }
+    return '<h2 class="rec-h">週のテスト</h2>' +
+      (rows ? '<div class="wkh">' + rows + '</div>' + (streak >= 2 ? '<p class="md-note">' + streak + '週つづけて合格</p>' : '')
+            : '<p class="md-note">毎週日曜に、その週の単語から' + WEEKLY_SIZE + '問のテストが出ます。' + WEEKLY_PASS + '点で合格です（その週に答えた単語が' + WEEKLY_MIN + '語より少ない週は、ありません）。</p>');
+  }
+
   function pickSessionWords(mode, kind, keys) {
     var pool = quizPool(mode);
     if (kind === "retry") {
@@ -1529,6 +1677,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     take(dated, REVIEW_DATED);
     take(old, REVIEW_PER_SESSION - chosen.length);
     take(dated, REVIEW_PER_SESSION - chosen.length);
+    if (weeklyLocked()) fresh = [];   // 週のテストに合格するまで、新しい単語は入れない
     take(fresh.slice().reverse(), NEW_RECENT);   // 最近入れた単語を先に（聞いたばかりの単語がすぐ出るように）
     take(shuffle(fresh), SESSION_SIZE);   // 残りは、昔に入れた単語からくじ引き
     take(dated, SESSION_SIZE);
@@ -1640,6 +1789,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       return;
     }
     q.current = q.queue.shift();
+    if (q.kind === "test") q.mode = q.plan[wkey(q.current)] || "choice";
     q.questionNumber++;
     q.answered = false; q.gaveUp = false;
     q.revealed = false;
@@ -1679,6 +1829,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   var lastAnswer = null;   // 直前の1問（押し間違いの取り消し用。保存はしない）
   function noteResult(correct) {
     var q = state.quiz, k = wkey(q.current);
+    if (q.kind === "test") { q.firstTry[k] = correct ? 1 : 0; q.masteredCount++; lastAnswer = null; return; }
     var first = !(k in q.firstTry);
     var u = { q: q, n: q.questionNumber, word: q.current, key: k, correct: correct, first: first, combo: comboCount };
     if (first) q.firstTry[k] = correct ? 1 : 0;
@@ -1833,7 +1984,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
 
   // モードを変えても、それぞれの進み具合はそのまま残る
   function setQuizMode(mode) {
-    if (state.quiz.mode === mode) return;
+    if (state.quiz.kind !== "test" && state.quiz.mode === mode) return;
     state.quiz = state.sessions[mode] || newSession(mode);
     saveSessions();
   }
@@ -2046,10 +2197,10 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     }
 
     if (q.finished) {
-      return '<div class="view quiz-view">' + modeToggle + sessionCompleteHtml(q) + '</div>';
+      return '<div class="view quiz-view">' + modeToggle + (q.kind === "test" ? weeklyCompleteHtml(q) : weeklyBannerHtml() + sessionCompleteHtml(q)) + '</div>';
     }
 
-    var kindLabel = { weak: "苦手な単語の復習", retry: "ミスした単語の復習" }[q.kind];
+    var kindLabel = { weak: "苦手な単語の復習", retry: "ミスした単語の復習", test: "今週のテスト ・ " + q.questionNumber + " / " + q.totalUnique + "問目（" + MODE_LABEL[q.mode] + "）" }[q.kind];
     var pct = Math.round((q.masteredCount / q.totalUnique) * 100);
     // 2026-12-23 上の段は1行だけ：今日の問題数／目標・この回の進み具合の線・残りの語数。くわしい記録は統計のページへ
     var dd = loadDaily()[dayKey(new Date())] || { count: 0 }, goal = dailyGoal();
@@ -2102,7 +2253,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       questionHtml = renderArrangeQuestion(q, w);
     }
 
-    return '<div class="view quiz-view">' + modeToggle + progressHtml + questionHtml + '</div>';
+    return '<div class="view quiz-view">' + modeToggle + (q.kind === "test" ? "" : weeklyBannerHtml()) + progressHtml + questionHtml + '</div>';
   }
 
   // 並べ替えの表示用：文頭の大文字と文末の句点は答えのヒントになるので隠す（答え合わせは元の文で行う）
@@ -2405,6 +2556,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       '<div class="wk" aria-hidden="true">' + bars + '</div>' +
       '<p class="rec-line">合計 <b>' + w.a + '</b>問 ・ 正答率 <b>' + w.acc + '</b> ・ 学習日 <b>' + w.days + '</b>/7</p>' +
       monthHtml(d, now, tk) +
+      weeklyHistoryHtml() +
       '<h2 class="rec-h">単語</h2>' +
       '<div class="stats-numbers">' + num(sc.due, '復習待ち') + num(learned, '学習中') + num(sc.fresh, '未学習') + '</div>' +
       '</div>';
@@ -3280,6 +3432,8 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       case "toggle-weak": state.statsOpen = state.statsOpen === target.dataset.key ? "" : target.dataset.key; cue("unfold"); render(); return;
       case "undo-restore": undoRestore(); return;
       case "paste-clipboard": pasteFromClipboard(); return;
+      case "start-weekly-test": startWeeklyTest(); cue("next"); render(); window.scrollTo(0, 0); return;
+      case "leave-weekly-test": leaveWeeklyTest(); cue("next"); render(); window.scrollTo(0, 0); return;
       case "set-mode": setQuizMode(target.dataset.mode); cue("mode"); render(); return;
       case "set-list-sort": state.list.sort = target.dataset.sort; state.list.limit = 50; render(); return;
       case "set-list-filter": state.list.posFilter = target.dataset.filter; state.list.limit = 50; render(); return;
