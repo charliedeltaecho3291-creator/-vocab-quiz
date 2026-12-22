@@ -451,7 +451,8 @@
     #list-results > .list-group-header, #list-results > .more-btn, #list-results > .empty-msg { grid-column: 1 / -1; }
     /* 統計：サマリーとランキングを横に並べる */
     .stats-view .today-line { gap: 6px; font-size: 0.8rem; }
-    .stats-view { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr); align-items: start; gap: 14px; }
+    .stats-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; gap: 14px; }
+    .stats-view > .record-card { grid-row: 1 / span 2; }   /* 左に記録（縦に長い）、右に合計と苦手ランキングを積む */
     /* 取り込み：カードを2列に */
     .import-view { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; gap: 14px; }
   }
