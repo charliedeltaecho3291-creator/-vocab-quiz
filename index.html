@@ -851,9 +851,118 @@
   .brand-rule { display: block; width: 44px; height: 1px; margin: 8px auto 0; background: linear-gradient(90deg, transparent, var(--color-primary), transparent); }
   @media (max-height: 599px) { html .app-header { padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: 4px; } html .app-header h1.brand { font-size: 1.05rem; } .brand-mark { width: 14px; height: 16px; } .brand-rule { display: none; } }
   .md-note { margin: 8px 0 0; font-size: .8rem; color: var(--color-text-muted); }
+  /* ===== ポスターの見た目（2026-12-23、案 E2）：箱と角丸をやめ、金の太い線・特大の数字・四角い金のボタン =====
+     色：紺 #101a30 / 生成り #f5ecd8 / 金 #e0b964 / 細い線 #27324d / 薄い字 #8793b0 */
+  html[data-theme] { --color-bg: #101a30; --color-card: #101a30; --color-sticky: #101a30; --color-primary: #e0b964; --color-primary-dark: #e0b964; --color-primary-press: #c9a352; --color-on-primary: #101a30; --color-text: #f5ecd8; --color-text-muted: #8793b0; --color-border: #27324d; --color-wash: #18233d; --color-wash-strong: #1f2c4a; --color-track: #0a1122; --color-thumb: #e0b964; --shadow-card: none; --radius: 0px; background: #101a30; }
+  html[data-theme] body { color: #f5ecd8; }
+  html[data-theme] .app-header { text-align: left; padding: calc(env(safe-area-inset-top) + 18px) 22px 4px; }
+  html[data-theme] .app-header h1.brand { font: 900 .95rem/1 system-ui, -apple-system, "Hiragino Sans", sans-serif; letter-spacing: .24em; }
+  html[data-theme] .app-header h1.brand > span { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #e0b964; margin-right: 0; }
+  html[data-theme] .brand-mark, html[data-theme] .brand-rule { display: none; }
+  html[data-theme] .app-main { padding-left: 22px; }
+  html[data-theme] .card, html[data-theme] .word-card { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; }
+  /* 上の段 */
+  html[data-theme] .topline { font-weight: 700; font-size: .72rem; }
+  html[data-theme] .topline .progress-bar { height: 2px; border-radius: 0; background: #27324d; }
+  html[data-theme] .topline .progress-bar span { background: #e0b964; border-radius: 0; }
+  html[data-theme] .session-kind { text-align: left; letter-spacing: .08em; }
+  /* 問題：特大の番号＋太い問題文 */
+  html[data-theme] .question-card { text-align: left; }
+  html[data-theme] .question-card::before { content: var(--qn, ""); display: block; font: 900 5rem/.8 "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: -.06em; color: #e0b964; margin: 22px 0 0 -3px; font-variant-numeric: tabular-nums; }
+  html[data-theme] .question-card.has-combo { padding-top: 0; }
+  html[data-theme] .combo { top: 26px; right: 2px; color: #e0b964; }
+  html[data-theme] .question-card .japanese-text { font-size: 1.5rem; font-weight: 800; line-height: 1.35; letter-spacing: -.01em; text-align: left; color: #f5ecd8; margin: 14px 0 24px; }
+  html[data-theme] .question-card.fc-q > .japanese-text { margin: auto 0; }
+  html[data-theme] .choices { display: block; counter-reset: c; }
+  html[data-theme] .choice-btn { counter-increment: c; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; width: 100%; text-align: left; background: none; border: 0; border-top: 2px solid #e0b964; border-radius: 0; box-shadow: none; min-height: 56px; margin: 0; padding: 14px 8px 14px 0; font-size: 1.08rem; font-weight: 700; line-height: 1.3; color: #f5ecd8; }
+  html[data-theme] .choice-btn::before { content: counter(c, upper-alpha); font-weight: 900; font-size: 1.05rem; line-height: 1; color: #e0b964; width: 16px; flex: none; text-align: center; }
+  html[data-theme] .choice-btn:active:not(:disabled) { transform: none; background: #18233d; }
+  html[data-theme] .choice-btn.is-right, html[data-theme] .choice-btn.is-answer { background: #1f7a55; border-top-color: #1f7a55; color: #fff; box-shadow: none; padding-left: 14px; }
+  html[data-theme] .choice-btn.is-right::before, html[data-theme] .choice-btn.is-answer::before { content: "○"; color: #fff; }
+  html[data-theme] .choice-btn.is-wrong { background: #b6404a; border-top-color: #b6404a; color: #fff; padding-left: 14px; }
+  html[data-theme] .choice-btn.is-wrong::before { content: "×"; color: #fff; }
+  html[data-theme] .choice-btn:disabled:not(.is-right):not(.is-answer):not(.is-wrong) { opacity: .45; }
+  /* 穴埋め */
+  html[data-theme] .fill-sentence { font-family: Georgia, "Times New Roman", serif; font-size: 1.3rem; font-weight: 700; line-height: 1.6; color: #f5ecd8; margin: 16px 0 8px; }
+  html[data-theme] .blank { border-bottom: 3px solid #e0b964; }
+  html[data-theme] .fill-ja { text-align: left; margin-bottom: 22px; }
+  /* 解説 */
+  html[data-theme] .explain-card { border-top: 2px solid #e0b964; padding: 20px 0 16px; margin-top: 0; }
+  html[data-theme] .explain-en { font-size: 1.5rem; font-weight: 900; line-height: 1.25; letter-spacing: -.01em; color: #e0b964; }
+  html[data-theme] .explain-ex { font-family: Georgia, "Times New Roman", serif; }
+  /* ボタン：四角い金の面 */
+  html[data-theme] .btn { border-radius: 0; box-shadow: none; font-weight: 800; letter-spacing: .04em; }
+  html[data-theme] .btn-primary { background: #e0b964; color: #101a30; }
+  html[data-theme] .btn-outline, html[data-theme] .btn-secondary { background: #101a30; border: 2px solid #e0b964; color: #e0b964; }
+  html[data-theme] .btn-primary.sticky-action, html[data-theme] .sticky-action { box-shadow: 0 0 0 10px #101a30; }
+  html[data-theme] .mini-btn, html[data-theme] .speak-btn, html[data-theme] .filter-chip, html[data-theme] select, html[data-theme] textarea, html[data-theme] input[type="text"], html[data-theme] input[type="search"] { border-radius: 0; }
+  /* 並べ替え */
+  html[data-theme] .arrange-hint { text-align: left; }
+  html[data-theme] .arrange-answer-area { border: 0; border-top: 2px solid #e0b964; border-bottom: 2px solid #e0b964; border-radius: 0; background: none; padding: 12px 0; }
+  html[data-theme] .arrange-token-area { justify-content: flex-start; }
+  html[data-theme] .arrange-token-btn:not(.slot-used) { border-radius: 0; background: #f5ecd8; color: #101a30; border: 0; font-weight: 800; }
+  html[data-theme] .arrange-token-btn.slot-used { border-radius: 0; }
+  html[data-theme] .arrange-slot-btn { border-radius: 0; background: none; border: 2px solid #e0b964; color: #e0b964; font-weight: 800; }
+  /* 終わりの画面・週のテスト */
+  html[data-theme] .session-complete { text-align: left; }
+  html[data-theme] .wk-banner { border-radius: 0; border: 0; border-top: 2px solid #e0b964; border-bottom: 2px solid #e0b964; background: none; padding: 12px 0; }
+  html[data-theme] .wk-banner .wkb-go { border-radius: 0; background: #e0b964; color: #101a30; box-shadow: none; font-weight: 800; }
+  html[data-theme] .wk-result .wk-score b { font-family: "Helvetica Neue", Arial, system-ui, sans-serif; font-weight: 900; font-size: 5rem; letter-spacing: -.06em; }
+  html[data-theme] .wkh-row i { border-radius: 0; }
+  /* 出題の形・並び順の切り替え（下ナビなどで出る横のボタン） */
+  html[data-theme] .mode-toggle { border-radius: 0; background: none; border: 2px solid #e0b964; padding: 0; }
+  html[data-theme] .mode-btn { border-radius: 0; color: #e0b964; font-weight: 800; }
+  html[data-theme] .mode-btn.active { background: #e0b964; color: #101a30; box-shadow: none; }
+  /* 一覧 */
+  html[data-theme] .search-bar input { background: none; border: 0; border-bottom: 2px solid #e0b964; padding-left: 0; box-shadow: none; color: #f5ecd8; font-weight: 700; }
+  html[data-theme] .count-text { font-weight: 900; font-size: .7rem; letter-spacing: .14em; }
+  html[data-theme] .word-card { border-bottom: 1px solid #27324d; margin: 0; }
+  html[data-theme] .word-row { padding: 14px 0; }
+  html[data-theme] .word-card .english-text { font-size: 1.14rem; font-weight: 800; line-height: 1.3; color: #f5ecd8; }
+  html[data-theme] .word-card .japanese-text { font-size: .84rem; color: #8793b0; line-height: 1.55; margin-top: 3px; }
+  html[data-theme] .word-card .word-detail { margin: 0 0 16px; padding: 2px 0 2px 14px; border-left: 4px solid #e0b964; }
+  html[data-theme] .pos-badge { background: #e0b964; color: #101a30; border-radius: 0; font-weight: 800; }
+  html[data-theme] .example-text { font-family: Georgia, "Times New Roman", serif; }
+  /* 統計 */
+  html[data-theme] .stats-view h2, html[data-theme] .stats-view h3 { font-size: .72rem; font-weight: 900; line-height: 1; letter-spacing: .2em; color: #e0b964; border-top: 2px solid #e0b964; padding-top: 12px; margin: 26px 0 0; }
+  html[data-theme] .stats-view .card > h2:first-child { margin-top: 8px; }
+  html[data-theme] .stats-view .mon-head { border-top: 2px solid #e0b964; margin-top: 26px; padding-top: 6px; }
+  html[data-theme] .stats-view .mon-head h2 { border: 0; margin: 0; padding: 0; }
+  html[data-theme] .stats-numbers { justify-content: flex-start; gap: 26px; margin-top: 16px; }
+  html[data-theme] .stat-item { text-align: left; }
+  html[data-theme] .stat-value { font-family: "Helvetica Neue", Arial, system-ui, sans-serif; font-size: 2.5rem; font-weight: 900; line-height: 1; letter-spacing: -.05em; color: #f5ecd8; }
+  html[data-theme] .stat-value small { font-size: .85rem; letter-spacing: 0; font-weight: 700; color: #8793b0; }
+  html[data-theme] .stat-label { font-size: .7rem; font-weight: 700; letter-spacing: .1em; margin-top: 6px; }
+  html[data-theme] .rec-line { text-align: left; }
+  html[data-theme] .wk-col i, html[data-theme] .wk-day.today .wk-col i { border-radius: 0; background: #e0b964; }
+  html[data-theme] .mon i, html[data-theme] .mon-legend i { border-radius: 0; }
+  html[data-theme] .mon i.future { border: 0; }
+  html[data-theme] .mon i.today { box-shadow: inset 0 0 0 2px #f5ecd8; }
+  html[data-theme] .mon-btn { border-radius: 0; border: 0; }
+  html[data-theme] .weak-word-rank { width: 34px; letter-spacing: -.04em; font-family: "Helvetica Neue", Arial, system-ui, sans-serif; font-size: 1.5rem; font-weight: 900; color: #e0b964; }
+  html[data-theme] .acc-bar, html[data-theme] .acc-bar span { border-radius: 0; }
+  /* 設定 */
+  html[data-theme] .import-view h2 { border-top: 2px solid #e0b964; padding-top: 14px; margin-top: 24px; font-weight: 900; }
+  html[data-theme] select, html[data-theme] textarea { background: #0a1122; border: 2px solid #27324d; color: #f5ecd8; }
+  /* 右の列・下のナビ：平らな金 */
+  html[data-theme] .side-opts, html[data-theme] .bottom-nav { background: #0a1122; }
+  html[data-theme][data-nav="side"] .side-opts, html[data-theme][data-nav="side"] .bottom-nav { border-color: #0a1122; box-shadow: none; }
+  html[data-theme][data-nav="side"] .side-pill::before { background: #e0b964; box-shadow: none; }
+  /* 開くときの動き（約1.1秒）：紺の幕に金の LEXI が1字ずつ上がり、金の線が伸びて、幕が上へ抜ける。触るのは止めない */
+  #splash { position: fixed; inset: 0; z-index: 9999; background: #101a30; display: flex; flex-direction: column; justify-content: center; padding: 0 22px; pointer-events: none; animation: splash-out .38s cubic-bezier(.7,0,.2,1) .78s both; }
+  #splash .sp-w { display: flex; overflow: hidden; font: 900 min(27vw, 150px)/.86 "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: -.05em; color: #e0b964; padding-bottom: .04em; }
+  #splash .sp-w b { display: block; transform: translateY(105%); animation: splash-up .42s cubic-bezier(.2,.8,.2,1) both; }
+  #splash .sp-w b:nth-child(2) { animation-delay: .06s; } #splash .sp-w b:nth-child(3) { animation-delay: .12s; } #splash .sp-w b:nth-child(4) { animation-delay: .18s; }
+  #splash .sp-l { height: 6px; margin-top: 14px; background: #e0b964; transform-origin: left; transform: scaleX(0); animation: splash-line .5s cubic-bezier(.2,.8,.2,1) .2s both; }
+  @keyframes splash-up { to { transform: translateY(0); } }
+  @keyframes splash-line { to { transform: scaleX(1); } }
+  @keyframes splash-out { to { transform: translateY(-100%); visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) { #splash { display: none; } }
+  /* ===== ポスターの見た目 ここまで ===== */
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true" onanimationend="if(event.target===this)this.remove()"><div class="sp-w"><b>L</b><b>E</b><b>X</b><b>I</b></div><div class="sp-l"></div></div>
 <div id="app"></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
@@ -2269,7 +2378,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       questionHtml = renderArrangeQuestion(q, w);
     }
 
-    return '<div class="view quiz-view">' + modeToggle + (q.kind === "test" ? "" : weeklyBannerHtml()) + progressHtml + questionHtml + '</div>';
+    return '<div class="view quiz-view" style="--qn:\'' + (q.questionNumber < 10 ? "0" : "") + (q.questionNumber || 1) + '\'">' + modeToggle + (q.kind === "test" ? "" : weeklyBannerHtml()) + progressHtml + questionHtml + '</div>';
   }
 
   // 並べ替えの表示用：文頭の大文字と文末の句点は答えのヒントになるので隠す（答え合わせは元の文で行う）
