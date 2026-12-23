@@ -948,21 +948,10 @@
   html[data-theme] .side-opts, html[data-theme] .bottom-nav { background: #0a1122; }
   html[data-theme][data-nav="side"] .side-opts, html[data-theme][data-nav="side"] .bottom-nav { border-color: #0a1122; box-shadow: none; }
   html[data-theme][data-nav="side"] .side-pill::before { background: #e0b964; box-shadow: none; }
-  /* 開くときの動き（約1.1秒）：紺の幕に金の LEXI が1字ずつ上がり、金の線が伸びて、幕が上へ抜ける。触るのは止めない */
-  #splash { position: fixed; inset: 0; z-index: 9999; background: #101a30; display: flex; flex-direction: column; justify-content: center; padding: 0 22px; pointer-events: none; animation: splash-out .38s cubic-bezier(.7,0,.2,1) .78s both; }
-  #splash .sp-w { display: flex; overflow: hidden; font: 900 min(27vw, 150px)/.86 "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: -.05em; color: #e0b964; padding-bottom: .04em; }
-  #splash .sp-w b { display: block; transform: translateY(105%); animation: splash-up .42s cubic-bezier(.2,.8,.2,1) both; }
-  #splash .sp-w b:nth-child(2) { animation-delay: .06s; } #splash .sp-w b:nth-child(3) { animation-delay: .12s; } #splash .sp-w b:nth-child(4) { animation-delay: .18s; }
-  #splash .sp-l { height: 6px; margin-top: 14px; background: #e0b964; transform-origin: left; transform: scaleX(0); animation: splash-line .5s cubic-bezier(.2,.8,.2,1) .2s both; }
-  @keyframes splash-up { to { transform: translateY(0); } }
-  @keyframes splash-line { to { transform: scaleX(1); } }
-  @keyframes splash-out { to { transform: translateY(-100%); visibility: hidden; } }
-  @media (prefers-reduced-motion: reduce) { #splash { display: none; } }
   /* ===== ポスターの見た目 ここまで ===== */
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true" onanimationend="if(event.target===this)this.remove()"><div class="sp-w"><b>L</b><b>E</b><b>X</b><b>I</b></div><div class="sp-l"></div></div>
 <div id="app"></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
