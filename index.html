@@ -1785,6 +1785,13 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       return shuffle(pool.filter(function (w) { return want[wkey(w)]; }));
     }
     if (kind === "weak") return shuffle(weakList(pool).slice(0, SESSION_SIZE));
+    // 2026-12-23 ほかの形でいま出題中の単語は入れない（形を切り替えると同じ単語がまた出るのを防ぐ）
+    var busy = {}, nBusy = 0;
+    MODES.forEach(function (m) {
+      var o = state.sessions[m]; if (m === mode || !o || o.finished) return;
+      (o.current ? [o.current] : []).concat(o.queue).forEach(function (w) { var k = wkey(w); if (!busy[k]) { busy[k] = true; nBusy++; } });
+    });
+    if (nBusy && pool.length - nBusy >= SESSION_SIZE) pool = pool.filter(function (w) { return !busy[wkey(w)]; });
     var chosen = [], used = {};
     function take(list, n) {
       for (var i = 0; i < list.length && n > 0 && chosen.length < SESSION_SIZE; i++) {
@@ -1796,8 +1803,8 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     // → まだ出ていない単語（くじ引き）→ 足りなければ残りの復習 → 出番の近い順
     var today = dayKey(new Date()), fresh = [], dated = [], old = [], later = [];
     pool.forEach(function (w) { var s = statOf(w); if (!s) fresh.push(w); else if (!s.due) old.push(w); else if (s.due <= today) dated.push(w); else later.push(w); });
-    function weak(w) { var s = statOf(w); return (s.incorrect || 0) - (s.correct || 0) * 0.5; }
-    dated.sort(function (a, b) { var da = statOf(a).due, db = statOf(b).due; return da < db ? -1 : da > db ? 1 : weak(b) - weak(a); });
+    dated = shuffle(dated);   // 同じ出番の日の中は、くじ引き（いつも同じ6語にならないように）
+    dated.sort(function (a, b) { var da = statOf(a).due, db = statOf(b).due; return da < db ? -1 : da > db ? 1 : 0; });
     later.sort(function (a, b) { return statOf(a).due < statOf(b).due ? -1 : statOf(a).due > statOf(b).due ? 1 : 0; });
     old = shuffle(old);
     take(dated, REVIEW_DATED);
@@ -1815,7 +1822,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   function newSession(mode, kind, keys) {
     var words = pickSessionWords(mode, kind || "normal", keys);
     var q = {
-      mode: mode, kind: kind || "normal", queue: words, totalUnique: words.length, masteredCount: 0,
+      mode: mode, kind: kind || "normal", day: dayKey(new Date()), queue: words, totalUnique: words.length, masteredCount: 0,
       questionNumber: 0, current: null, answered: false, revealed: false, selectedChoice: null, isCorrect: null,
       choices: [], arrangeTokens: [], arrangeOrder: [], arrangeSelected: [], finished: words.length === 0,
       firstTry: {}
@@ -1857,7 +1864,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       var out = { v: 1, mode: state.quiz.mode, sessions: {}, parked: {} };
       function pack(q) {
         return {
-          kind: q.kind, queue: q.queue.map(wkey), totalUnique: q.totalUnique, masteredCount: q.masteredCount,
+          kind: q.kind, day: q.day || "", queue: q.queue.map(wkey), totalUnique: q.totalUnique, masteredCount: q.masteredCount,
           questionNumber: q.questionNumber, current: q.current ? wkey(q.current) : null, answered: q.answered,
           revealed: q.revealed, selectedChoice: q.selectedChoice, isCorrect: q.isCorrect, gaveUp: !!q.gaveUp,
           choices: q.choices.map(wkey), arrangeOrder: q.arrangeOrder, arrangeSelected: q.arrangeSelected,
@@ -1879,7 +1886,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     function unpack(m, r) {
       var cur = r.current ? byKey[r.current] : null;
       var q = {
-        mode: m, kind: r.kind || "normal",
+        mode: m, kind: r.kind || "normal", day: r.day || "",
         queue: (r.queue || []).map(function (k) { return byKey[k]; }).filter(Boolean),
         totalUnique: r.totalUnique || 0, masteredCount: r.masteredCount || 0, questionNumber: r.questionNumber || 0,
         current: cur, answered: !!(cur && r.answered), revealed: !!(cur && r.revealed),
@@ -1896,9 +1903,10 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
       if (!cur && !q.finished) { if (q.queue.length) advanceQuestionFor(q); else q.finished = true; }
       return q;
     }
+    var today = dayKey(new Date());   // 前の日の途中の20語は戻さない（選び直す）
     MODES.forEach(function (m) {
-      if (raw.sessions[m]) state.sessions[m] = unpack(m, raw.sessions[m]);
-      if (raw.parked && raw.parked[m]) state.parked[m] = unpack(m, raw.parked[m]);
+      if (raw.sessions[m] && raw.sessions[m].day === today) state.sessions[m] = unpack(m, raw.sessions[m]);
+      if (raw.parked && raw.parked[m] && raw.parked[m].day === today) state.parked[m] = unpack(m, raw.parked[m]);
     });
     var mode = MODES.indexOf(raw.mode) !== -1 ? raw.mode : "choice";
     if (!state.sessions[mode]) return false;
@@ -1960,6 +1968,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     var u = { q: q, n: q.questionNumber, word: q.current, key: k, correct: correct, first: first, combo: comboCount };
     if (first) q.firstTry[k] = correct ? 1 : 0;
     if (correct) q.masteredCount++; else requeueCurrent();
+    if (correct && first && q.kind === "normal") dropFromOtherSessions(q.mode, q.current);
     u.rec = recordAnswer(q.current, correct, first, MODES.indexOf(q.mode) >= 0 ? q.mode : null);
     recordDaily(correct);
     comboCount = correct ? comboCount + 1 : 0;
@@ -2109,8 +2118,34 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   }
 
   // モードを変えても、それぞれの進み具合はそのまま残る
+  // 2026-12-23 日付が変わったら、途中の20語は捨てて選び直す（答えた直後の画面と週のテストはそのまま）
+  function dropStaleSessions() {
+    var today = dayKey(new Date()), q = state.quiz, changed = false;
+    MODES.forEach(function (m) {
+      var o = state.sessions[m];
+      if (o && o.day !== today && !(o === q && o.answered)) { delete state.sessions[m]; changed = true; }
+      if (state.parked[m] && state.parked[m].day !== today) { delete state.parked[m]; changed = true; }
+    });
+    if (q && q.kind !== "test" && !state.sessions[q.mode]) newSession(q.mode, "normal");
+    if (changed) saveSessions();
+    return changed;
+  }
+  // ほかの形で一度で正解した単語は、まだ出していない形の残りから外す
+  function dropFromOtherSessions(mode, word) {
+    var k = wkey(word);
+    MODES.forEach(function (m) {
+      var o = state.sessions[m]; if (m === mode || !o || o.finished || o.kind !== "normal" || (k in o.firstTry)) return;
+      var i = -1; o.queue.forEach(function (w, j) { if (wkey(w) === k) i = j; });
+      if (i !== -1) { o.queue.splice(i, 1); o.totalUnique = Math.max(o.masteredCount, o.totalUnique - 1); }
+      else if (o.current && wkey(o.current) === k && !o.answered) {
+        o.totalUnique = Math.max(o.masteredCount, o.totalUnique - 1); o.questionNumber = Math.max(0, o.questionNumber - 1);
+        advanceQuestionFor(o);
+      }
+    });
+  }
   function setQuizMode(mode) {
     if (state.quiz.kind !== "test" && state.quiz.mode === mode) return;
+    dropStaleSessions();
     state.quiz = state.sessions[mode] || newSession(mode);
     saveSessions();
   }
@@ -3701,7 +3736,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   }
 
   // アプリに戻ったとき（日付が変わっているかもしれない）、クイズ画面の「今日」を描き直す
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && state.view === "quiz") render(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) return; dropStaleSessions(); if (state.view === "quiz") render(); });
 
   // iPhoneのSafariは、タッチの受け口がないと押している間の色（:active）を出さない
   document.addEventListener("touchstart", function () {}, { passive: true });
