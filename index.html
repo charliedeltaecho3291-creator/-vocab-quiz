@@ -1033,12 +1033,33 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
     });
   }
 
-  function extraDetailsHtml(w) {
+  // 調べ直した説明（語源・ニュアンス・関連）は、共有データの上限（1文書 1MiB）に入りきらないので、
+  // 別のファイル details.json から読んで出すだけにする（2026-12-28）。共有データの単語には書き足さない・混ぜない。
+  // 単語そのものに説明があれば、そちらだけを出す
+  var DETAILS = null;
+  function loadDetails(left) {
+    fetch("./details.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      if (!d || typeof d !== "object") return;
+      DETAILS = d;
+      var wait = document.querySelectorAll("[data-extra-wait]");   // 読み込む前に出ていた所へ入れる
+      for (var i = 0; i < wait.length; i++) wait[i].outerHTML = extraItemsHtml(detailOf(wait[i].getAttribute("data-extra-wait")));
+    }).catch(function () { if (left > 0) setTimeout(function () { loadDetails(left - 1); }, 15000); });
+  }
+  function detailOf(key) {
+    var d = DETAILS && Object.prototype.hasOwnProperty.call(DETAILS, key) ? DETAILS[key] : null;
+    return Array.isArray(d) ? { etymology: d[0], nuance: d[1], related: d[2] } : {};
+  }
+  function extraItemsHtml(w) {
     var parts = [];
     if (w.etymology) parts.push('<div class="extra-item"><span class="extra-label">語源</span>' + escapeHtml(w.etymology) + '</div>');
     if (w.nuance) parts.push('<div class="extra-item"><span class="extra-label">ニュアンス</span>' + escapeHtml(w.nuance) + '</div>');
     if (w.related) parts.push('<div class="extra-item"><span class="extra-label">関連</span>' + escapeHtml(w.related) + '</div>');
     return parts.length ? '<div class="extra-details">' + parts.join("") + '</div>' : "";
+  }
+  function extraDetailsHtml(w) {
+    if (w.etymology || w.nuance || w.related) return extraItemsHtml(w);
+    if (!DETAILS) return '<div data-extra-wait="' + escapeHtml(wkey(w)) + '" hidden></div>';
+    return extraItemsHtml(detailOf(wkey(w)));
   }
 
   function wkey(w) { return String(w.english || "").trim().toLowerCase(); }
@@ -3808,6 +3829,7 @@ var statsDocRef = doc(db, "vocabQuiz", "stats");
   applyTheme();
   applyNavLayout();
   init();
+  loadDetails(4);
 })();
 </script>
 <script>
